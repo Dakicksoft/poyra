@@ -3,13 +3,17 @@
 @using Poyra.Modules.Connectors.Features
 @inject IDispatcher Dispatcher
 
-<PageTitle>POS Bağlantıları — Poyra</PageTitle>
+<PageTitle>Sanal POS'lar — Poyra</PageTitle>
 
-<h1>POS Bağlantıları</h1>
-<p class="lead">
-    Banka ve ödeme kuruluşu sanal POS hesapları. Kimlik bilgileri şifreli saklanır ve
-    <strong>geri okunamaz</strong>; değiştirmek için yenisini yazarsınız.
-</p>
+<div class="page-head">
+    <div>
+        <h1>Sanal POS'lar</h1>
+        <p class="lead">
+            Banka ve ödeme kuruluşu hesaplarınız. Üye işyeri bilgileri şifreli saklanır ve
+            <strong>geri okunamaz</strong>; değiştirmek için yenisini girersiniz.
+        </p>
+    </div>
+</div>
 
 @if (PanelFlash.Reveal(Sonuc) is { } sonucMesaj)
 {
@@ -20,9 +24,78 @@
     <div class="alert err" role="alert">@hataMesaj</div>
 }
 
+<details class="composer" open="@(_accounts.Count == 0 || !string.IsNullOrEmpty(Konnektor))">
+<summary>Sanal POS ekle <span class="hint">22 banka ve ödeme kuruluşu</span></summary>
+<div class="composer-body">
+<form method="get" class="filters">
+    <label>
+        Banka / ödeme kuruluşu
+        <select name="konnektor" onchange="this.form.submit()">
+            <option value="">Banka veya ödeme kuruluşu seçin</option>
+            @foreach (var entry in _catalog)
+            {
+                <option value="@entry.Key" selected="@(Konnektor == entry.Key)">@entry.DisplayName</option>
+            }
+        </select>
+    </label>
+    <noscript><button type="submit" class="ghost">Alanları getir</button></noscript>
+</form>
+
+@if (_selected is { } selected)
+{
+    <form method="post" action="/baglantilar/ekle" class="filters create-account">
+        <AntiforgeryToken />
+        <input type="hidden" name="connectorKey" value="@selected.Key" />
+        <label>
+            Etiket
+            <input type="text" name="label" required maxlength="100"
+                   placeholder="@("Örn. " + selected.DisplayName + " – Ana POS")" />
+        </label>
+        <label>
+            Öncelik
+            <input type="number" name="priority" value="100" min="1" max="1000" />
+            <span class="hint">Küçük sayı önce denenir</span>
+        </label>
+
+        @foreach (var field in selected.CredentialFields)
+        {
+            <label>
+                @field.Label @(field.Required ? "" : "(isteğe bağlı)")
+                <input type="@(field.Secret ? "password" : "text")" name="cred_@field.Name"
+                       autocomplete="off" required="@field.Required" />
+            </label>
+        }
+
+        <label class="check">
+            <input type="checkbox" name="testMode" value="true" checked />
+            Test modu (banka test ortamı)
+        </label>
+        <button type="submit" class="primary">Hesabı ekle</button>
+    </form>
+
+    @if (selected.Notes is { Length: > 0 } notes)
+    {
+        <p class="hint">@notes</p>
+    }
+    <p class="hint">
+        Destek:
+        <span class="badge @(selected.SupportsInstallments ? "ok" : "muted")">
+            @(selected.SupportsInstallments ? "Taksit" : "Taksit yok")
+        </span>
+        <span class="badge @(selected.SupportsVoid ? "ok" : "muted")">
+            @(selected.SupportsVoid ? "İptal" : "İptal yok")
+        </span>
+        <span class="badge @(selected.SupportsRefund ? "ok" : "muted")">
+            @(selected.SupportsRefund ? "İade" : "İade yok")
+        </span>
+    </p>
+}
+</div>
+</details>
+
 @if (_accounts.Count == 0)
 {
-    <p class="empty">Bağlantı hesabı yok — aşağıdan ilk POS'unuzu ekleyin.</p>
+    <p class="empty">Henüz sanal POS eklenmedi. Yukarıdan bankanızı seçerek başlayın.</p>
 }
 else
 {
@@ -102,17 +175,17 @@ else
         </table>
     </div>
 
-    <h2>Ayar / anahtar yenileme</h2>
+    <h2>Ayarlar ve anahtar yenileme</h2>
     <p class="muted">
-        Banka anahtarınız değiştiyse hesabı silmeyin — anahtarı yenileyin. Hesap kimliği sabit
-        kalır, geçmiş işlemler bağlı durmaya devam eder. Kaydedince bağlantı hemen sınanır.
+        Banka anahtarınız değiştiyse hesabı silmeyin, anahtarı yenileyin. Hesap kimliği aynı
+        kalır ve geçmiş işlemler bağlı durur. Kaydettiğinizde bağlantı hemen sınanır.
     </p>
     <div class="accounts-edit">
         @foreach (var account in _accounts)
         {
             var fields = FieldsFor(account.ConnectorKey);
             <details>
-                <summary>@account.Label <span class="mono">@account.ConnectorKey</span></summary>
+                <summary>@account.Label <span class="mono">@Fmt.ConnectorName(account.ConnectorKey)</span></summary>
 
                 <form method="post" action="/baglantilar/@account.Id/ayarlar" class="filters">
                     <AntiforgeryToken />
@@ -150,71 +223,6 @@ else
             </details>
         }
     </div>
-}
-
-<h2>Yeni bağlantı hesabı</h2>
-<form method="get" class="filters">
-    <label>
-        Konnektör
-        <select name="konnektor" onchange="this.form.submit()">
-            <option value="">Seçin…</option>
-            @foreach (var entry in _catalog)
-            {
-                <option value="@entry.Key" selected="@(Konnektor == entry.Key)">@entry.DisplayName</option>
-            }
-        </select>
-    </label>
-    <noscript><button type="submit" class="ghost">Alanları getir</button></noscript>
-</form>
-
-@if (_selected is { } selected)
-{
-    <form method="post" action="/baglantilar/ekle" class="filters create-account">
-        <AntiforgeryToken />
-        <input type="hidden" name="connectorKey" value="@selected.Key" />
-        <label>
-            Etiket
-            <input type="text" name="label" required maxlength="100"
-                   placeholder="@("Örn. " + selected.DisplayName + " – Ana POS")" />
-        </label>
-        <label>
-            Öncelik
-            <input type="number" name="priority" value="100" min="1" max="1000" />
-            <span class="hint">Küçük sayı önce denenir</span>
-        </label>
-
-        @foreach (var field in selected.CredentialFields)
-        {
-            <label>
-                @field.Label @(field.Required ? "" : "(isteğe bağlı)")
-                <input type="@(field.Secret ? "password" : "text")" name="cred_@field.Name"
-                       autocomplete="off" required="@field.Required" />
-            </label>
-        }
-
-        <label class="check">
-            <input type="checkbox" name="testMode" value="true" checked />
-            Test modu (banka test ortamı)
-        </label>
-        <button type="submit" class="primary">Hesabı ekle</button>
-    </form>
-
-    @if (selected.Notes is { Length: > 0 } notes)
-    {
-        <p class="hint">@notes</p>
-    }
-    <p class="hint">
-        Destek:
-        <span class="badge @(selected.SupportsInstallments ? "ok" : "muted")">
-            @(selected.SupportsInstallments ? "Taksit" : "Taksit yok")
-        </span>
-        <span class="badge @(selected.SupportsVoid ? "ok" : "muted")">
-            @(selected.SupportsVoid ? "İptal" : "İptal yok")
-        </span>
-        <span class="badge @(selected.SupportsRefund ? "ok" : "muted")">
-            @(selected.SupportsRefund ? "İade" : "İade yok")
-        </span>
-    </p>
 }
 
 @code {

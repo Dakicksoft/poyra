@@ -3,54 +3,66 @@
 @if (Items.Count == 0)
 {
     <div class="empty-state">
-        <p class="es-title">Görüntülenecek ödeme yok</p>
+        <p class="es-title">Henüz ödeme yok</p>
         <p class="es-hint">
-            Filtre kullanıyorsanız genişletmeyi deneyin. İlk tahsilat için bir
-            <a href="/baglantilar-odeme">ödeme linki</a> oluşturabilir ya da API ile
-            ödeme başlatabilirsiniz.
+            Süzgeç seçtiyseniz "Tümü"ne dönün. İlk tahsilat için bir
+            <a href="/baglantilar-odeme">ödeme linki</a> oluşturabilir ya da API ile ödeme başlatabilirsiniz.
         </p>
     </div>
 }
 else
 {
-    <div class="table-wrap">
+    @* stack: dar ekranda satırlar karta dönüşür; tutar ve durum her zaman görünür kalır *@
+    <div class="table-wrap stack">
         <table>
             <thead>
                 <tr>
-                    <th>Tarih</th>
                     <th>Ödeme</th>
                     <th class="num">Tutar</th>
-                    <th class="hide-narrow">Taksit</th>
-                    <th>POS</th>
-                    <th class="hide-narrow">Kart</th>
                     <th>Durum</th>
+                    <th class="hide-narrow">Kart</th>
+                    <th class="hide-narrow">POS</th>
+                    <th class="hide-narrow">Taksit</th>
+                    <th class="num">Tarih</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in Items)
                 {
-                    <tr>
-                        <td class="mono">@Fmt.Date(item.CreatedAt)</td>
-                        <td><a href="/odemeler/@item.Id" class="mono id-cell" title="@item.Id">@item.Id</a></td>
-                        <td class="num mono">
+                    <tr class="row-link">
+                        <td class="st-primary">
+                            <a href="/odemeler/@item.Id" class="cell-main" title="@item.Id">@(item.Description is { Length: > 0 } d ? d : Fmt.ShortId(item.Id))</a>
+                            <span class="cell-sub mono id-cell" title="@item.Id">@item.Id</span>
+                        </td>
+                        <td class="num amount st-amount">
                             @Fmt.Money(item.ChargedAmountMinor ?? item.AmountMinor, item.Currency)
                             @if (item.ChargedAmountMinor is { } charged && charged != item.AmountMinor)
                             {
-                                <span class="hint" title="Vade farkı dahil">
-                                    (mal bedeli @Fmt.Money(item.AmountMinor, item.Currency))
+                                <span class="cell-sub" title="Vade farkı dahil çekilen tutar">
+                                    mal bedeli @Fmt.Money(item.AmountMinor, item.Currency)
                                 </span>
                             }
                         </td>
-                        <td class="hide-narrow">@(item.Installments > 1 ? $"{item.Installments}x" : "Tek çekim")</td>
-                        <td>@(item.ConnectorKey ?? "—")</td>
-                        <td class="mono hide-narrow">@(item.MaskedPan ?? "—")</td>
-                        <td>
+                        <td class="st-status">
                             <span class="badge @Fmt.StatusClass(item.Status)">@Fmt.PaymentStatus(item.Status)</span>
                             @if (item.LastErrorCode is { Length: > 0 })
                             {
-                                <div class="hint">@Fmt.Error(item.LastErrorCode)</div>
+                                <span class="cell-sub">@Fmt.Error(item.LastErrorCode)</span>
                             }
                         </td>
+                        <td class="hide-narrow">
+                            @if (Fmt.CardLast4(item.MaskedPan) is { Length: > 0 } last4)
+                            {
+                                <span class="mono" title="@item.MaskedPan">@last4</span>
+                            }
+                            else
+                            {
+                                <span class="muted">—</span>
+                            }
+                        </td>
+                        <td class="hide-narrow">@Fmt.ConnectorName(item.ConnectorKey)</td>
+                        <td class="hide-narrow">@(item.Installments > 1 ? $"{item.Installments} taksit" : "Tek çekim")</td>
+                        <td class="num muted st-meta" title="@Fmt.Date(item.CreatedAt)">@Fmt.When(item.CreatedAt)</td>
                     </tr>
                 }
             </tbody>

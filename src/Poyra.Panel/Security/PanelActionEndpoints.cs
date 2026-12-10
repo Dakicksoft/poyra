@@ -42,7 +42,7 @@ public static class PanelActionEndpoints
                 await dispatcher.Send(new CancelPaymentCommand(id));
                 await notifications.PublishAsync(new PoyraNotification(
                     tenant.TenantId, PoyraNotificationTypes.PaymentCancelled, id));
-                return Redirect(id, sonuc: "Ödeme iptal edildi (void) — komisyon doğmadı.");
+                return Redirect(id, sonuc: "İşlem iptal edildi. Komisyon kesilmez.");
             }
             catch (PoyraException ex)
             {
@@ -53,6 +53,7 @@ public static class PanelActionEndpoints
         app.MapPost("/odemeler/{id}/iade", async (
             string id,
             [FromForm] long? amountMinor,
+            [FromForm] string? amount,
             IDispatcher dispatcher,
             UserContext user,
             TenantContext tenant,
@@ -61,6 +62,14 @@ public static class PanelActionEndpoints
             if (!user.HasRank(TenantRole.Operations))
                 return Redirect(id, hata: "Bu işlem için en az 'operations' rolü gerekli.");
 
+            // Panel formu tutarı TL olarak alır ("125,50"); API istemcisi kuruş gönderebilir.
+            if (amountMinor is null && !string.IsNullOrWhiteSpace(amount))
+            {
+                if (!TryParseTry(amount, out var parsed))
+                    return Redirect(id, hata: "Tutarı 125,50 biçiminde girin.");
+                amountMinor = parsed;
+            }
+
             try
             {
                 var refund = await dispatcher.Send(new CreateRefundCommand(id, amountMinor));
@@ -68,8 +77,8 @@ public static class PanelActionEndpoints
                     tenant.TenantId, PoyraNotificationTypes.RefundSucceeded, id));
 
                 return Redirect(id, sonuc: refund.Status == Modules.Payments.Domain.RefundStatus.Succeeded
-                    ? $"İade tamam: {refund.AmountMinor / 100m:N2} ₺ ({refund.Id})."
-                    : $"İade başarısız: {refund.Error?.Code}");
+                    ? $"{(refund.AmountMinor / 100m).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} ₺ iade edildi. İade no: {refund.Id}"
+                    : $"İade yapılamadı: {refund.Error?.Code}");
             }
             catch (PoyraException ex)
             {
@@ -121,7 +130,7 @@ public static class PanelActionEndpoints
             try
             {
                 await dispatcher.Send(new DisablePaymentLinkCommand(id));
-                return LinkRedirect(sonuc: "Bağlantı kapatıldı — geçmiş tahsilatlar duruyor.");
+                return LinkRedirect(sonuc: "Ödeme linki kapatıldı. Geçmiş tahsilatlar kayıtlarda duruyor.");
             }
             catch (PoyraException ex)
             {
@@ -196,7 +205,7 @@ public static class PanelActionEndpoints
             {
                 var mandate = await dispatcher.Send(new RevokeMandateCommand(id, "Panelden iptal edildi."));
                 return CustomerRedirect(mandate.CustomerRef, sonuc:
-                    "Talimat iptal edildi — kayıt duruyor, iptalden önceki çekimlerin dayanağı korunur.");
+                    "Talimat iptal edildi. Kayıt silinmez; iptalden önceki çekimlerin dayanağı korunur.");
             }
             catch (PoyraException ex)
             {
@@ -258,7 +267,7 @@ public static class PanelActionEndpoints
             {
                 var agent = await dispatcher.Send(new DisableAgentCommand(id, reason));
                 return FieldRedirect(sonuc:
-                    $"{agent.Code} kapatıldı. Geçmiş tahsilatları durur — kayıt silinmez.");
+                    $"{agent.Code} kapatıldı. Geçmiş tahsilatları kayıtlarda duruyor.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -300,7 +309,7 @@ public static class PanelActionEndpoints
             try
             {
                 await dispatcher.Send(new ResolveSuspiciousReportCommand(id, status, resolution));
-                return ComplianceRedirect(sonuc: "İnceleme sonuçlandırıldı — karar ve gerekçe deftere işlendi.");
+                return ComplianceRedirect(sonuc: "İnceleme sonuçlandırıldı. Karar ve gerekçe kayda geçti.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -412,7 +421,7 @@ public static class PanelActionEndpoints
             try
             {
                 await dispatcher.Send(new RemoveBlocklistCommand(id));
-                return RiskRedirect(sonuc: "Kara listeden çıkarıldı — kayıt silinmedi, kaldırıldı işaretlendi.");
+                return RiskRedirect(sonuc: "Kara listeden çıkarıldı. Kayıt silinmedi, kaldırıldı olarak işaretlendi.");
             }
             catch (PoyraException ex)
             {
@@ -460,7 +469,7 @@ public static class PanelActionEndpoints
             try
             {
                 await dispatcher.Send(new RevokeEvidenceCommand(id, evidenceId));
-                return DisputeRedirect(id, sonuc: "Belge iptal edildi — listede kalır, bankaya gitmez.");
+                return DisputeRedirect(id, sonuc: "Belge iptal edildi. Listede kalır ama bankaya gönderilmez.");
             }
             catch (PoyraException ex)
             {
@@ -496,7 +505,7 @@ public static class PanelActionEndpoints
             try
             {
                 await dispatcher.Send(new AcceptDisputeCommand(id));
-                return DisputeRedirect(id, sonuc: "Savunmadan vazgeçildi — tutar müşteride kalır.");
+                return DisputeRedirect(id, sonuc: "Savunmadan vazgeçildi. Tutar müşteride kalır.");
             }
             catch (PoyraException ex)
             {
@@ -514,7 +523,7 @@ public static class PanelActionEndpoints
             {
                 var dispute = await dispatcher.Send(new CloseDisputeCommand(id, outcome));
                 return DisputeRedirect(id, sonuc: dispute.Status == "won"
-                    ? "Kazanıldı — tutar hesabınıza geri döner."
+                    ? "İtiraz kazanıldı. Tutar hesabınıza geri döner."
                     : "Kaybedildi olarak işlendi.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
@@ -576,7 +585,7 @@ public static class PanelActionEndpoints
                 var plan = await dispatcher.Send(new SetPlanStatusCommand(id, active));
                 return SubscriptionRedirect(null, sonuc: plan.Active
                     ? $"'{plan.Name}' yeniden açıldı."
-                    : $"'{plan.Name}' kapatıldı — yeni abonelik alınmaz, mevcut aboneler etkilenmez.");
+                    : $"'{plan.Name}' kapatıldı. Yeni abonelik alınmaz, mevcut aboneler etkilenmez.");
             }
             catch (PoyraException ex)
             {
@@ -594,7 +603,7 @@ public static class PanelActionEndpoints
             {
                 await dispatcher.Send(new CancelSubscriptionCommand(id, atPeriodEnd));
                 return SubscriptionRedirect(id, sonuc: atPeriodEnd
-                    ? "Dönem sonunda kapanacak — müşteri ödediği süreyi kullanmaya devam eder."
+                    ? "Dönem sonunda kapanacak. Müşteri ödediği süreyi kullanmaya devam eder."
                     : "Abonelik hemen iptal edildi. Kalan gün için iade GEÇMİŞ ÖDEMEDEN yapılır.");
             }
             catch (PoyraException ex)
@@ -613,7 +622,7 @@ public static class PanelActionEndpoints
             {
                 await dispatcher.Send(new UpdateSubscriptionCardCommand(id, cardToken.Trim()));
                 return SubscriptionRedirect(id, sonuc:
-                    "Kart güncellendi — bekleyen fatura varsa hemen yeniden denenir.");
+                    "Kart güncellendi. Bekleyen fatura varsa hemen yeniden denenir.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -638,7 +647,7 @@ public static class PanelActionEndpoints
 
                 if (eventTypes.Length == 0)
                     return WebhookRedirect(hata:
-                        "En az bir olay seçin — hiçbiri seçilmezse bu adrese bildirim gitmez.");
+                        "En az bir olay seçin. Hiçbiri seçilmezse bu adrese bildirim gitmez.");
 
                 var endpoint = await dispatcher.Send(new CreateWebhookEndpointCommand(
                     form["url"].ToString().Trim(), eventTypes));
@@ -666,9 +675,9 @@ public static class PanelActionEndpoints
                 var endpoint = await dispatcher.Send(new RotateWebhookSecretCommand(id));
                 return endpoint.Secret is { Length: > 0 } secret
                     ? SecretRedirect(http, stash, "/webhooklar", secret,
-                        sonuc: "Sır yenilendi — ESKİSİ ANINDA GEÇERSİZ. Sunucunuzu güncelleyene kadar "
+                        sonuc: "İmza sırrı yenilendi. Eskisi hemen geçersiz oldu. Sunucunuzu güncelleyene kadar "
                                + "gelen bildirimlerin imzası doğrulanmaz.")
-                    : WebhookRedirect(sonuc: "Sır yenilendi.");
+                    : WebhookRedirect(sonuc: "İmza sırrı yenilendi.");
             }
             catch (PoyraException ex)
             {
@@ -687,7 +696,7 @@ public static class PanelActionEndpoints
                 var endpoint = await dispatcher.Send(new SetWebhookEndpointStatusCommand(id, active));
                 return WebhookRedirect(sonuc: endpoint.Active
                     ? $"'{endpoint.Url}' açıldı."
-                    : $"'{endpoint.Url}' kapatıldı — yeni olaylar bu adrese gönderilmeyecek.");
+                    : $"'{endpoint.Url}' kapatıldı. Yeni olaylar bu adrese gönderilmeyecek.");
             }
             catch (PoyraException ex)
             {
@@ -788,7 +797,7 @@ public static class PanelActionEndpoints
                     form["name"].ToString().Trim(), form["live"].Count > 0));
 
                 return SecretRedirect(http, stash, "/ekip", key.Key,
-                    sonuc: $"'{key.Name}' üretildi. Anahtarı ŞİMDİ kaydedin — bir daha gösterilmez.");
+                    sonuc: $"'{key.Name}' oluşturuldu. Anahtarı şimdi kaydedin; bir daha gösterilmez.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -806,7 +815,7 @@ public static class PanelActionEndpoints
             {
                 var key = await dispatcher.Send(new RevokeApiKeyCommand(id));
                 return TeamRedirect(sonuc:
-                    $"'{key.Name}' iptal edildi — bu anahtarla gelen çağrılar artık 401 alır.");
+                    $"'{key.Name}' iptal edildi. Bu anahtarla gelen istekler artık 401 hatası alır.");
             }
             catch (PoyraException ex)
             {
@@ -853,7 +862,7 @@ public static class PanelActionEndpoints
                 var account = await dispatcher.Send(new RotateCredentialsCommand(id, Credentials(form)));
                 return AccountRedirect(sonuc: account.Health == "healthy"
                     ? $"'{account.Label}' anahtarları yenilendi ve bağlantı doğrulandı."
-                    : $"'{account.Label}' anahtarları yenilendi — ancak bağlantı sınaması başarısız ({account.Health}).");
+                    : $"'{account.Label}' anahtarları yenilendi ancak bağlantı testi başarısız ({account.Health}).");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -916,7 +925,7 @@ public static class PanelActionEndpoints
                 var account = await dispatcher.Send(new SetConnectorAccountStatusCommand(id, status, null));
                 return AccountRedirect(sonuc: account.Status == "active"
                     ? $"'{account.Label}' açıldı."
-                    : $"'{account.Label}' devre dışı bırakıldı — rota artık bu POS'a yollamaz.");
+                    : $"'{account.Label}' devre dışı bırakıldı. İşlemler artık bu POS'a yönlendirilmez.");
             }
             catch (PoyraException ex)
             {
@@ -957,7 +966,7 @@ public static class PanelActionEndpoints
                     Field("displayName"), Field("primaryColor"), Field("supportEmail"),
                     Field("supportPhone"), Field("checkoutDomain"), logoBase64, logoType));
 
-                return SettingsRedirect(sonuc: "Marka kaydedildi — ödeme sayfası güncellendi.");
+                return SettingsRedirect(sonuc: "Marka kaydedildi. Ödeme sayfası güncellendi.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -1094,8 +1103,8 @@ public static class PanelActionEndpoints
                 var summary = await dispatcher.Send(new ImportStatementCommand(
                     accountId, statementDate, lines));
                 return ReconRedirect(sonuc:
-                    $"Ekstre yüklendi: {summary.LineCount} satır, {summary.MatchedCount} eşleşme — "
-                    + "eşleştirme sürüyorsa sonuç birkaç dakika içinde kesinleşir.");
+                    $"Ekstre yüklendi: {summary.LineCount} satır, {summary.MatchedCount} eşleşme. "
+                    + "Eşleştirme sürüyorsa sonuç birkaç dakika içinde kesinleşir.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -1131,7 +1140,7 @@ public static class PanelActionEndpoints
 
                 return SettingsRedirect(sonuc: saved.Configured
                     ? "Karekod ayarı kaydedildi. Canlıya çıkmadan bankanızın test setiyle doğrulayın."
-                    : "Kaydedildi — ancak şema tanımlayıcısı ve üye işyeri no girilmeden karekod üretilemez.");
+                    : "Kaydedildi. Şema tanımlayıcısı ve üye işyeri no girilmeden karekod oluşturulamaz.");
             }
             catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
             {
@@ -1249,5 +1258,22 @@ public static class PanelActionEndpoints
         var message = hata ?? sonuc ?? "";
         var query = hata is null ? "sonuc" : "hata";
         return Results.Redirect($"/odemeler/{paymentId}?{query}={Uri.EscapeDataString(PanelFlash.Protect(message))}");
+    }
+    /// <summary>"1.250,50" ya da "1250.5" biçimindeki TL tutarını kuruşa çevirir.</summary>
+    internal static bool TryParseTry(string text, out long minor)
+    {
+        minor = 0;
+        var cleaned = text.Replace("₺", "").Replace("TL", "", StringComparison.OrdinalIgnoreCase).Trim();
+        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        // Tek nokta, virgül yok ve noktadan sonra en çok iki hane ("1250.5") ise ondalık
+        // noktası sayılır; "1.250" Türkçe binlik ayırıcıdır ve öyle kalır.
+        var dot = cleaned.IndexOf('.');
+        if (dot >= 0 && cleaned.Count(c => c == '.') == 1 && !cleaned.Contains(',')
+            && cleaned.Length - dot - 1 <= 2)
+            cleaned = cleaned.Replace('.', ',');
+        if (!decimal.TryParse(cleaned, System.Globalization.NumberStyles.Number, tr, out var value) || value <= 0)
+            return false;
+        minor = (long)Math.Round(value * 100m, MidpointRounding.AwayFromZero);
+        return true;
     }
 }

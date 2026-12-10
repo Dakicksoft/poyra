@@ -144,7 +144,7 @@ public sealed class PanelDeepeningTests : IDisposable
         var panel = await LoginAsync(CreatePanelClient(), email, tenant.Slug);
 
         var page = await panel.GetStringAsync("/webhooklar");
-        page.ShouldContain("Webhook ucu yok");
+        page.ShouldContain("Henüz uç nokta yok");
         page.ShouldContain("payment.succeeded"); // olay kataloğu modülden okunuyor
         page.ShouldContain("subscription.card_update_required");
 
@@ -187,7 +187,7 @@ public sealed class PanelDeepeningTests : IDisposable
         location.ShouldNotContain("whsec_"); // sır URL'de taşınmaz
 
         var afterRotate = await panel.GetStringAsync(location);
-        PanelRedirects.AlertText(afterRotate).ShouldContain("Sır yenilendi");
+        PanelRedirects.AlertText(afterRotate).ShouldContain("İmza sırrı yenilendi");
         afterRotate.ShouldContain("whsec_");
         afterRotate.ShouldNotContain(firstSecret); // gerçekten YENİ sır
     }

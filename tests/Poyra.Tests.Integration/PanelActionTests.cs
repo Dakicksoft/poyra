@@ -125,13 +125,19 @@ public sealed class PanelActionTests : IDisposable
         // Detay sayfasında aksiyon düğmeleri görünmeli (sahip = owner rolü)
         var detail = await panel.GetStringAsync($"/odemeler/{paymentId}");
         detail.ShouldContain("İade et");
-        detail.ShouldContain("İptal (void)");
+        detail.ShouldContain("İşlemi iptal et");
 
         // Kısmi iade
         var refundResponse = await panel.PostAsync($"/odemeler/{paymentId}/iade",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["amountMinor"] = "20000" }));
         (await PanelRedirects.RevealAsync(panel, refundResponse))
-            .ShouldContain("İade tamam: 200,00 ₺");
+            .ShouldContain("200,00 ₺ iade edildi");
+
+        // Panel formu tutarı TL olarak gönderir ("150,25")
+        var refundTl = await panel.PostAsync($"/odemeler/{paymentId}/iade",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["amount"] = "150,25" }));
+        (await PanelRedirects.RevealAsync(panel, refundTl))
+            .ShouldContain("150,25 ₺ iade edildi");
 
         // API tarafında da görünür (tek defter)
         var refunds = await ApiOk<List<RefundDto>>(HttpMethod.Get,
@@ -157,7 +163,7 @@ public sealed class PanelActionTests : IDisposable
 
         var detail = await panel.GetStringAsync($"/odemeler/{paymentId}");
         detail.ShouldContain("payment.cancelled");
-        detail.ShouldNotContain("İptal (void)"); // artık aksiyon gösterilmez
+        detail.ShouldNotContain("İşlemi iptal et"); // artık aksiyon gösterilmez
     }
 
     [Fact]
@@ -200,7 +206,7 @@ public sealed class PanelActionTests : IDisposable
         page.ShouldContain("Rota kuralları");
         page.ShouldContain("Geçmişte dene"); // simülatör düğmesi
         page.ShouldContain("Mock POS"); // hesap listesi
-        page.ShouldContain("Aktif kural yok"); // henüz kural yayınlanmadı
+        page.ShouldContain("Yayında kural yok"); // henüz kural yayınlanmadı
         page.ShouldContain("Yayına al"); // owner → admin yetkisi var
     }
 }

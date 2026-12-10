@@ -352,7 +352,7 @@ public sealed class PasswordAndVerificationTests : IDisposable
         }));
 
         var before = await panel.GetStringAsync("/");
-        before.ShouldContain("henüz doğrulanmadı");
+        before.ShouldContain("doğrulanmadı. Kesinti alarmları");
 
         // Doğrulama bağlantısı GET'te belirteci TÜKETMEZ (SafeLinks ön-açması yakmasın) —
         // sayfa onay butonu gösterir, doğrulama POST ile yapılır
@@ -367,6 +367,6 @@ public sealed class PasswordAndVerificationTests : IDisposable
         verify.ShouldContain("doğruland");
 
         // Uyarı, çıkış/giriş gerekmeden kaybolmalı — durum defterden okunuyor
-        (await panel.GetStringAsync("/")).ShouldNotContain("henüz doğrulanmadı");
+        (await panel.GetStringAsync("/")).ShouldNotContain("doğrulanmadı. Kesinti alarmları");
     }
 }

@@ -3,13 +3,17 @@
 @using Poyra.Modules.PaymentLinks.Features
 @inject IDispatcher Dispatcher
 
-<PageTitle>Ödeme Linkleri — Poyra</PageTitle>
+<PageTitle>Ödeme linkleri — Poyra</PageTitle>
 
-<h1>Ödeme Linkleri</h1>
-<p class="lead">
-    Kendi ödeme sayfanızı yazmadan tahsilat yapın: linki SMS, e-posta veya QR ile
-    paylaşın; müşteri kart bilgisini bankanın 3D sayfasında girer.
-</p>
+<div class="page-head">
+    <div>
+        <h1>Ödeme linkleri</h1>
+        <p class="lead">
+            Site ya da yazılım gerekmeden tahsilat. Linki SMS, e-posta veya QR ile paylaşın;
+            müşteri kart bilgisini bankanın 3D Secure sayfasında girer.
+        </p>
+    </div>
+</div>
 
 @if (PanelFlash.Reveal(Sonuc) is { } sonucMesaj)
 {
@@ -29,7 +33,9 @@
     <div class="alert err" role="alert">@hataMesaj</div>
 }
 
-<h2>Yeni link</h2>
+<details class="composer" open="@(_links.Count == 0)">
+<summary>Yeni ödeme linki <span class="hint">Tutarı boş bırakırsanız müşteri kendisi girer</span></summary>
+<div class="composer-body">
 <form method="post" action="/baglantilar-odeme/olustur" class="filters create-link">
     <AntiforgeryToken />
     <label>
@@ -39,7 +45,7 @@
     </label>
     <label>
         Tutar (₺)
-        <input type="number" name="amountLira" step="0.01" min="0" placeholder="boş = müşteri girsin" />
+        <input type="number" name="amountLira" step="0.01" min="0" placeholder="Müşteri girsin" />
     </label>
     <label>
         Azami taksit
@@ -51,7 +57,7 @@
         </select>
     </label>
     <label>
-        Kullanım sınırı (0 = sınırsız)
+        Kullanım sınırı (0: sınırsız)
         <input type="number" name="maxUsage" min="0" value="0" />
     </label>
     <label>
@@ -60,6 +66,8 @@
     </label>
     <button type="submit" class="primary">Link oluştur</button>
 </form>
+</div>
+</details>
 
 <h2>Linkler</h2>
 @if (_links.Count == 0)
@@ -67,8 +75,8 @@
     <div class="empty-state">
         <p class="es-title">Henüz ödeme linki yok</p>
         <p class="es-hint">
-            Yukarıdaki formdan ilk linkinizi oluşturun; SMS, e-posta veya QR ile paylaşıp
-            tek satır kod yazmadan tahsilat yapın.
+            Yukarıdaki formdan ilk linkinizi oluşturun. SMS, e-posta veya QR ile paylaşıp
+            kod yazmadan tahsilat yapın.
         </p>
     </div>
 }
@@ -96,7 +104,7 @@ else
                             @* DOM'da tam kimlik: görselde üç nokta, kopyalama tam ID alır *@
                             <div class="hint"><span class="mono id-cell" title="@link.Id">@link.Id</span></div>
                         </td>
-                        <td class="num mono">
+                        <td class="num amount">
                             @(link.AmountMinor is { } amount ? Fmt.Money(amount, link.Currency) : "Açık tutar")
                         </td>
                         <td class="hide-narrow">@(link.MaxInstallments == 1 ? "Tek çekim" : link.MaxInstallments + " taksite kadar")</td>

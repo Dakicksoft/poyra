@@ -39,6 +39,11 @@ public sealed class ConnectorCanaryJob(
 
             foreach (var account in accounts)
             {
+                // Kimliği hiç girilmemiş hesap (demo kurulumu) yoklanamaz; yoklamak onu her
+                // seferinde "erişilemiyor" gösterir ve sahte kesinti alarmı üretir.
+                if (account.CredentialsEncrypted.Length == 0)
+                    continue;
+
                 var probe = await ConnectorProbe.RunAsync(registry, protector, account, default);
                 if (probe is null)
                     continue; // konnektör yoklama desteklemiyor — sağlığa dokunma

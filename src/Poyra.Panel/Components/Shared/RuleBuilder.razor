@@ -34,8 +34,8 @@
                        @onchange="e => Set(() => Model.ExplorePercent = ToInt(e, 10))" />
             </label>
             <span class="hint">
-                Trafiğin bu kadarlık kısmı, başarı/hız ölçümü olmayan POS'lara ayrılır —
-                yoksa kazanan POS tüm trafiği alır ve diğerleri bir daha ölçülemez. 0 = kapalı.
+                Trafiğin bu kadarlık kısmı, başarı ve hız ölçümü olmayan POS'lara ayrılır. Aksi hâlde
+                kazanan POS tüm trafiği alır ve diğerleri bir daha ölçülemez. 0 yazarsanız kapalıdır.
             </span>
         </div>
     }
@@ -88,7 +88,7 @@
                 <div class="conditions">
                     @if (rule.Conditions.Count == 0)
                     {
-                        <p class="hint">Koşul yok — bu kural <strong>her işleme</strong> uyar.</p>
+                        <p class="hint">Koşul yok. Bu kural <strong>her işleme</strong> uygulanır.</p>
                     }
 
                     @for (var c = 0; c < rule.Conditions.Count; c++)
@@ -228,10 +228,10 @@
     }
     @if (Model.Split.Sum(s => s.Percent) is var total && total is > 0 and not 100)
     {
-        <p class="hint warn-text">Toplam %@total — motor yüzdeleri orantılar, ama %100 yazmak niyeti nettir.</p>
+        <p class="hint warn-text">Toplam %@total. Yüzdeler orantılanır ama toplamı %100 yapmak niyetinizi netleştirir.</p>
     }
 
-    <h3>Son çare (fallback)</h3>
+    <h3>Yedek POS</h3>
     <div class="account-picks">
         @foreach (var account in Accounts)
         {

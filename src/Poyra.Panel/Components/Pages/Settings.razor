@@ -54,7 +54,7 @@
                    placeholder="odeme.magaza.com" />
         </label>
         <label>
-            Logo (PNG, JPEG, SVG veya WebP — en çok 256 KB)
+            Logo (PNG, JPEG, SVG veya WebP, en çok 256 KB)
             <input type="file" name="logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" />
         </label>
         <button type="submit" class="primary">Markayı kaydet</button>
@@ -67,7 +67,7 @@
             <span>Logo yüklü.</span>
             <form method="post" action="/ayarlar/marka/logo-sil">
                 <AntiforgeryToken />
-                <button type="submit" class="link danger">Logoyu kaldır — geri alınamaz</button>
+                <button type="submit" class="link danger">Logoyu kaldır (geri alınamaz)</button>
             </form>
         </div>
     }
@@ -75,8 +75,8 @@
 else
 {
     <p class="hint">
-        Marka ayarını değiştirmek için <strong>admin</strong> rolü gerekir — müşteriye görünen
-        yüz yönetim kararıdır. Geçerli ayarlar aşağıdaki önizlemede.
+        Marka ayarını değiştirmek için <strong>Yönetici</strong> rolü gerekir; müşterinin gördüğü
+        sayfa bir yönetim kararıdır. Geçerli ayarlar aşağıdaki önizlemede.
     </p>
 }
 
@@ -117,7 +117,7 @@ else
 <h2>ERP dışa aktarımı</h2>
 <p class="lead">
     Gün sonu mutabakatı, muhasebe programınıza <strong>hazır fiş</strong> olarak çıkar.
-    Hesap kodları tahmin edilmez — Tekdüzen Hesap Planı'ndaki kendi kırılımınızı yazın.
+    Hesap kodlarını Poyra tahmin etmez; Tekdüzen Hesap Planı'ndaki kendi kırılımınızı yazın.
 </p>
 
 @if (_canManageErp)
@@ -167,7 +167,7 @@ else
 <h2>TR Karekod</h2>
 <p class="lead">
     Müşteri kendi banka uygulamasıyla karekodu okutup öder. Tanımlayıcılar
-    <strong>bankanızdan</strong> gelir — Poyra yalnız standart yükü kurar.
+    <strong>bankanızdan</strong> gelir; Poyra yalnız standart karekod içeriğini oluşturur.
     Eksik ayarla üretilen karekodu hiçbir banka uygulaması okumaz.
 </p>
 
@@ -211,7 +211,7 @@ else
 else
 {
     <p class="hint">
-        Karekod ayarını değiştirmek için <strong>admin</strong> rolü gerekir — yanlış
+        Karekod ayarını değiştirmek için <strong>Yönetici</strong> rolü gerekir. Yanlış
         tanımlayıcıyla üretilen karekodu hiçbir banka uygulaması okumaz.
     </p>
 }

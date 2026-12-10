@@ -1,12 +1,27 @@
+/* Geist kendi sunucumuzdan: müşterinin ödeme sayfası üçüncü taraf istek yapmaz (KVKK).
+   Lisans: wwwroot/fonts/OFL-Geist.txt */
+@font-face {
+    font-family: "Geist";
+    src: url("fonts/Geist-Variable.woff2") format("woff2");
+    font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face {
+    font-family: "Geist Mono";
+    src: url("fonts/GeistMono-Variable.woff2") format("woff2");
+    font-weight: 100 900; font-style: normal; font-display: swap;
+}
+
 :root {
-    --kagit: #F7F5F2;
+    --kagit: #F5F3EF;
     --beyaz: #FFFFFF;
     --gece: #0B1220;
     --bakir: #C4713B;
     --kor: #E08A4C;
-    --metin: #1A2233;
-    --metin-soluk: #5B6472;
-    --cizgi: #E5E1DB;
+    --metin: #141B2A;
+    --metin-soluk: #5A6271;
+    --cizgi: #E4DFD8;
+    --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
     --basari: #1F9D6B;
     --hata: #DC2626;
     color-scheme: light;
@@ -21,9 +36,11 @@ body {
     margin: 0;
     background: var(--kagit);
     color: var(--metin);
-    font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    font-family: var(--font);
     font-size: 16px;
     line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 .wrap { max-width: 480px; margin: 0 auto; padding: min(6vh, 3.5rem) 1rem 2rem; }
@@ -35,32 +52,37 @@ body {
 .card {
     background: var(--beyaz);
     border: 1px solid var(--cizgi);
-    border-radius: 14px;
-    padding: 1.5rem;
-    box-shadow: 0 1px 3px rgba(11,18,32,.06), 0 8px 24px rgba(11,18,32,.05);
+    border-radius: 18px;
+    padding: 1.75rem;
+    box-shadow: 0 1px 2px rgba(20,27,42,.05), 0 12px 32px -8px rgba(20,27,42,.10);
 }
 .card.center { text-align: center; }
 
-h1 { font-family: Manrope, Inter, sans-serif; font-size: 1.35rem; margin: 0 0 .5rem; }
+h1 { font-family: var(--font); font-size: 1.05rem; font-weight: 500; color: var(--metin-soluk); margin: 0 0 .25rem; text-wrap: balance; }
+.card.center h1 { font-size: 1.3rem; font-weight: 600; color: var(--metin); letter-spacing: -.02em; }
 .amount {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-    font-size: 2rem; font-variant-numeric: tabular-nums; margin: .25rem 0 1.25rem;
+    font-family: var(--font); font-weight: 600; letter-spacing: -.04em;
+    font-size: 2.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; margin: .1rem 0 1.5rem;
 }
 .hint { color: var(--metin-soluk); font-size: .85rem; }
-.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.mono { font-family: var(--font-mono); }
 
 label { display: block; margin-bottom: 1rem; font-size: .9rem; color: var(--metin-soluk); }
 input[type="number"], input[type="text"] {
-    width: 100%; margin-top: .3rem; padding: .7rem .8rem; font-size: 1.05rem;
-    border: 1px solid var(--cizgi); border-radius: 9px; background: var(--beyaz); color: var(--metin);
+    width: 100%; margin-top: .35rem; padding: .75rem .85rem; font-size: 1.05rem; font-family: var(--font);
+    border: 1px solid #D9D3CA; border-radius: 10px; background: var(--beyaz); color: var(--metin);
+    transition: border-color .15s, box-shadow .15s;
 }
-input:focus { outline: 2px solid var(--bakir); outline-offset: 1px; }
+input:focus { outline: none; border-color: var(--marka, var(--bakir)); box-shadow: 0 0 0 3px rgba(196,113,59,.18); }
 
 button.pay, a.pay {
-    display: block; width: 100%; padding: .85rem 1rem; margin-top: .5rem;
-    background: var(--marka, var(--bakir)); color: #FFF8F2; border: 0; border-radius: 9px;
-    font-size: 1.05rem; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none;
+    display: block; width: 100%; padding: .9rem 1rem; margin-top: .5rem; min-height: 52px;
+    background: var(--marka, var(--bakir)); color: #FFF8F2; border: 0; border-radius: 12px;
+    font-family: var(--font); font-size: 1.05rem; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 1px 2px rgba(20,27,42,.15);
+    transition: filter .15s, transform .08s;
 }
+button.pay:active { transform: translateY(1px); }
 button.pay:hover, a.pay:hover { filter: brightness(1.1); }
 button.pay:disabled { opacity: .75; cursor: wait; filter: none; }
 
@@ -78,8 +100,8 @@ button.pay.loading::before {
 .trust svg { flex: none; }
 button.ghost {
     width: 100%; min-height: 44px; padding: .6rem .9rem; font-size: 1rem;
-    background: transparent; color: var(--metin);
-    border: 1px solid var(--cizgi); border-radius: 9px; cursor: pointer;
+    background: transparent; color: var(--metin); font-family: var(--font); font-weight: 500;
+    border: 1px solid #D9D3CA; border-radius: 10px; cursor: pointer;
 }
 button.ghost:disabled { opacity: .6; cursor: wait; }
 
@@ -93,7 +115,8 @@ button.ghost:disabled { opacity: .6; cursor: wait; }
 .option {
     display: flex; align-items: center; gap: .65rem; margin: 0 0 .5rem; padding: .7rem .8rem;
     min-height: 48px;
-    border: 1px solid var(--cizgi); border-radius: 9px; cursor: pointer; color: var(--metin);
+    border: 1px solid var(--cizgi); border-radius: 12px; cursor: pointer; color: var(--metin);
+    transition: border-color .15s, background .15s;
 }
 .option:has(input:checked) { border-color: var(--marka, var(--bakir)); background: rgba(196,113,59,.05); }
 .option:focus-within { border-color: var(--marka, var(--bakir)); background: rgba(196,113,59,.05); }
@@ -102,7 +125,7 @@ button.ghost:disabled { opacity: .6; cursor: wait; }
 .option .detail { margin-left: auto; text-align: right; font-size: .78rem; color: var(--metin-soluk); }
 .option .detail span { display: block; }
 .option .total {
-    font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums;
+    font-family: var(--font); font-variant-numeric: tabular-nums;
     font-size: .98rem; font-weight: 600; color: var(--metin);
 }
 .option .nofee { color: var(--basari); }
@@ -111,8 +134,8 @@ button.ghost:disabled { opacity: .6; cursor: wait; }
 .alert.error { color: var(--hata); background: rgba(220,38,38,.07); border: 1px solid rgba(220,38,38,.3); }
 
 .mark {
-    width: 56px; height: 56px; line-height: 54px; margin: 0 auto 1rem;
-    border-radius: 50%; font-size: 1.8rem; font-weight: 700;
+    width: 56px; height: 56px; line-height: 56px; margin: 0 auto 1rem;
+    border-radius: 50%; font-size: 1.6rem; font-weight: 600;
 }
 .mark.ok { background: rgba(31,157,107,.12); color: var(--basari); }
 .mark.err { background: rgba(220,38,38,.1); color: var(--hata); }
@@ -185,3 +208,6 @@ footer .support a {
     padding: .6rem .3rem;
     color: var(--metin);
 }
+
+/* Yalnız marka imi kaldığında ortala */
+footer:has(> :only-child) { justify-content: center; }

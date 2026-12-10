@@ -31,17 +31,17 @@ else
     @if (_subscription.NeedsCardUpdate)
     {
         <div class="alert warn" role="alert">
-            Kart çalışmıyor — tahsilat duruyor. Müşteriden yeni kart alınıp Kasa'da
-            saklandıktan sonra buradaki token güncellenir; bekleyen fatura anında denenir.
+            Kayıtlı kart çekime kapalı, tahsilat durdu. Müşteriden yeni kart alınıp saklandığında
+            buradaki kart belirteci güncellenir ve bekleyen fatura hemen yeniden denenir.
         </div>
     }
 
     @if (_retrying is not null)
     {
         <div class="alert warn" role="alert">
-            Son fatura @(_retrying.AttemptCount). denemede —
-            son hata: @(_retrying.LastErrorCode is { Length: > 0 } err ? Fmt.Error(err) : "—"),
-            sıradaki deneme: @(_retrying.NextRetryAt is { } next ? Fmt.Date(next) : "—")
+            Son fatura @(_retrying.AttemptCount). denemede.
+            Son hata: @(_retrying.LastErrorCode is { Length: > 0 } err ? Fmt.Error(err) : "—"),
+            Sıradaki deneme: @(_retrying.NextRetryAt is { } next ? Fmt.Date(next) : "—")
         </div>
     }
 
@@ -61,7 +61,7 @@ else
             @(_plan?.Name ?? _subscription.PlanId)
             @if (_plan is not null)
             {
-                <div class="hint">@Fmt.Money(_plan.AmountMinor, _plan.Currency) — @Fmt.Interval(_plan.Interval, _plan.IntervalCount)</div>
+                <div class="hint">@Fmt.Money(_plan.AmountMinor, _plan.Currency) · @Fmt.Interval(_plan.Interval, _plan.IntervalCount)</div>
             }
         </div>
         <div>
@@ -105,7 +105,7 @@ else
                         <input type="checkbox" name="onay" value="1" required />
                         Tahsilat anında durur ve geri alınamaz, anladım
                     </label>
-                    <button type="submit" class="secondary danger">Hemen iptal — tahsilat anında durur</button>
+                    <button type="submit" class="secondary danger">Hemen iptal et (tahsilat hemen durur)</button>
                 </form>
             </div>
         }

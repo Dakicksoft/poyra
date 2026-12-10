@@ -23,7 +23,7 @@ public sealed class SmokeTests(PoyraAppFixture uygulama, ITestOutputHelper cikti
 
         // Statik SSR'de NotAuthorized dalı giriş formunu basar — sayfa 200 döner ama
         // içerik ödemeler DEĞİLDİR. Kullanıcının gördüğü şeyi doğruluyoruz.
-        await Assertions.Expect(Sayfa.GetByRole(AriaRole.Heading, new() { Name = "Giriş yapın" }))
+        await Assertions.Expect(Sayfa.GetByRole(AriaRole.Heading, new() { Name = "Panele giriş" }))
             .ToBeVisibleAsync();
         await Assertions.Expect(Sayfa.GetByRole(AriaRole.Heading, new() { Name = "Ödemeler" }))
             .ToBeHiddenAsync();

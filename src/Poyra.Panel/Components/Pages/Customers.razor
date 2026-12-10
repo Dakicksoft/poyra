@@ -7,12 +7,16 @@
 
 <PageTitle>Müşteriler — Poyra</PageTitle>
 
-<h1>Müşteriler</h1>
-<p class="lead">
-    Anahtar <strong>sizin müşteri referansınızdır</strong> — ödemede, Kasa'da ve
-    abonelikte gönderdiğiniz <span class="mono">customerRef</span>. Kayıt sonradan
-    açılsa bile geçmiş ödemeler kendiliğinden bağlanır.
-</p>
+<div class="page-head">
+    <div>
+        <h1>Müşteriler</h1>
+        <p class="lead">
+            Her müşteri sizin verdiğiniz referansla tanınır (ödemede, sahada ve abonelikte
+            gönderdiğiniz <span class="mono">customerRef</span>). Kaydı sonradan açsanız da
+            geçmiş ödemeler müşteriye kendiliğinden bağlanır.
+        </p>
+    </div>
+</div>
 
 @if (PanelFlash.Reveal(Sonuc) is { } sonucMesaj)
 {
@@ -23,10 +27,45 @@
     <div class="alert err" role="alert">@hataMesaj</div>
 }
 
+@if (_canWrite)
+{
+    <details class="composer" open="@(_customers.Count == 0 && string.IsNullOrWhiteSpace(Ara))">
+    <summary>Yeni müşteri</summary>
+    <div class="composer-body">
+    <form method="post" action="/musteriler/kaydet" class="filters">
+        <AntiforgeryToken />
+        <label>
+            Referans
+            <input type="text" name="ref" required maxlength="100" placeholder="Örn. cust-1024" />
+        </label>
+        <label>
+            Ad soyad
+            <input type="text" name="name" maxlength="200" />
+        </label>
+        <label>
+            E-posta
+            <input type="email" name="email" maxlength="320" />
+        </label>
+        <label>
+            Cep telefonu
+            <input type="tel" name="phone" placeholder="0532 123 45 67" />
+        </label>
+        <button type="submit" class="primary">Kaydet</button>
+    </form>
+    <p class="hint">
+        Ad, e-posta ve telefon <strong>kişisel veridir</strong> (KVKK). Yalnız ihtiyacınız
+        olanı girin. Silme talebi gelirse bu alanlar temizlenir, mali kayıt kalır.
+    </p>
+    </div>
+    </details>
+}
+
+
+
 <form method="get" class="filters">
     <label>
         Ara (referans, ad, e-posta)
-        <input type="search" name="ara" value="@Ara" placeholder="Örn. cust-1024 / Ayşe" />
+        <input type="search" name="ara" value="@Ara" placeholder="Örn. cust-1024 veya Ayşe" />
     </label>
     <button type="submit" class="ghost">Ara</button>
 </form>
@@ -38,9 +77,9 @@
         <div class="empty-state">
             <p class="es-title">Kayıtlı müşteri yok</p>
             <p class="es-hint">
-                Müşteri, <span class="mono">PUT /v1/customers/{ref}</span> ile ya da aşağıdaki
-                formla kaydedilir — geçmiş ödemeler <span class="mono">customerRef</span>
-                üzerinden kendiliğinden bağlanır.
+                Müşteriyi yukarıdaki formla ya da <span class="mono">PUT /v1/customers/{ref}</span>
+                ile kaydedin. Geçmiş ödemeler <span class="mono">customerRef</span> üzerinden
+                kendiliğinden bağlanır.
             </p>
         </div>
     }
@@ -48,7 +87,7 @@
     {
         <div class="empty-state">
             <p class="es-title">Eşleşen müşteri yok</p>
-            <p class="es-hint"><a href="/musteriler">Aramayı temizle</a> — tüm müşterileri gör.</p>
+            <p class="es-hint"><a href="/musteriler">Aramayı temizleyip</a> tüm müşterileri görün.</p>
         </div>
     }
 }
@@ -80,8 +119,8 @@ else
                             }
                         </td>
                         <td>@(customer.Email ?? "—")</td>
-                        <td class="mono">@(customer.Phone ?? "—")</td>
-                        <td class="mono">@Fmt.Date(customer.CreatedAt)</td>
+                        <td class="tabular">@(customer.Phone ?? "—")</td>
+                        <td class="muted" title="@Fmt.Date(customer.CreatedAt)">@Fmt.When(customer.CreatedAt)</td>
                     </tr>
                 }
             </tbody>
@@ -90,39 +129,9 @@ else
     @if (_customers.Count >= ListeLimiti)
     {
         <p class="hint">
-            İlk @ListeLimiti kayıt gösteriliyor — devamı listelenmez, aramayla daraltın.
+            İlk @ListeLimiti kayıt gösteriliyor. Aradığınızı bulmak için aramayı daraltın.
         </p>
     }
-}
-
-@if (_canWrite)
-{
-    <h3>Müşteri kaydet</h3>
-    <form method="post" action="/musteriler/kaydet" class="filters">
-        <AntiforgeryToken />
-        <label>
-            Referans
-            <input type="text" name="ref" required maxlength="100" placeholder="Örn. cust-1024" />
-        </label>
-        <label>
-            Ad soyad
-            <input type="text" name="name" maxlength="200" />
-        </label>
-        <label>
-            E-posta
-            <input type="email" name="email" maxlength="320" />
-        </label>
-        <label>
-            Cep telefonu
-            <input type="tel" name="phone" placeholder="0532 123 45 67" />
-        </label>
-        <button type="submit" class="primary">Kaydet</button>
-    </form>
-    <p class="hint">
-        Ad, e-posta ve telefon <strong>kişisel veridir</strong> (KVKK). Yalnız
-        gerçekten ihtiyacınız olanı girin — silme talebi geldiğinde bu alanlar
-        temizlenir, mali kayıt kalır.
-    </p>
 }
 
 @code {

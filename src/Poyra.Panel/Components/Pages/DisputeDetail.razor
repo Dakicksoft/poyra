@@ -36,8 +36,8 @@ else
     {
         <div class="alert @DisputeText.RemainingClass(dispute)" role="alert">
             <strong>Kanıt süresi: @DisputeText.Remaining(dispute)</strong>
-            (@Fmt.Date(dispute.EvidenceDueAt))
-            — süre dolduktan sonra savunma kabul edilmez ve dosya otomatik kaybedilir.
+            (@Fmt.Date(dispute.EvidenceDueAt)).
+            Süre dolduktan sonra savunma kabul edilmez ve dosya kaybedilir.
         </div>
     }
 
@@ -125,7 +125,7 @@ else
 
     @if (_canWrite && effective == "expired")
     {
-        <p class="hint">Süre doldu — dosyaya artık belge eklenemez.</p>
+        <p class="hint">Süre doldu. Dosyaya artık belge eklenemez.</p>
     }
 
     @if (_canWrite && !IsFinal(effective))
@@ -164,7 +164,7 @@ else
                     <button type="submit" class="primary" disabled="@(activeEvidence == 0)">Bankaya ilet</button>
                     @if (activeEvidence == 0)
                     {
-                        <span class="hint">Önce en az bir belge yükleyin — belgesiz savunma bankada reddedilir.</span>
+                        <span class="hint">Önce en az bir belge yükleyin. Belgesiz savunmayı banka reddeder.</span>
                     }
                 </div>
             </form>
@@ -177,12 +177,12 @@ else
                 <form method="post" action="/itirazlar/@dispute.Id/vazgec">
                     <AntiforgeryToken />
                     <label class="check"><input type="checkbox" name="onay" value="1" required /> Sonucun kalıcı olduğunu anladım</label>
-                    <button type="submit" class="secondary danger">Vazgeç — tutar müşteride kalır</button>
+                    <button type="submit" class="secondary danger">Savunmadan vazgeç (tutar müşteride kalır)</button>
                 </form>
             </div>
             <p class="hint">
-                Küçük tutarda savunma maliyeti itiraz tutarını aşabilir — vazgeçmek
-                meşru bir iş kararıdır ve kayıt silinmez, kapanır.
+                Küçük tutarlarda savunmanın maliyeti itiraz tutarını aşabilir. Vazgeçmek
+                geçerli bir iş kararıdır; kayıt silinmez, kapanır.
             </p>
         }
 
@@ -199,7 +199,7 @@ else
                     <AntiforgeryToken />
                     <input type="hidden" name="outcome" value="lost" />
                     <label class="check"><input type="checkbox" name="onay" value="1" required /> Sonucun kalıcı olduğunu anladım</label>
-                    <button type="submit" class="secondary danger">Kaybedildi — tutar müşteride kalır</button>
+                    <button type="submit" class="secondary danger">Kaybedildi olarak kapat (tutar müşteride kalır)</button>
                 </form>
             </div>
         }

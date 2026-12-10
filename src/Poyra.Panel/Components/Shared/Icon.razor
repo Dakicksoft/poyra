@@ -1,0 +1,79 @@
+@* Panelin tek ikon seti: 24'lük ızgara, 1.6 çizgi kalınlığı, currentColor.
+   Harici ikon kütüphanesi yok; her ikon birkaç path'ten oluşan sade bir çizim. *@
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    @switch (Name)
+    {
+        case "home":
+            <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+            break;
+        case "payments":
+            <rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 9.5h18M7 14.5h4" />
+            break;
+        case "link":
+            <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" /><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+            break;
+        case "repeat":
+            <path d="M4 11a7 7 0 0 1 12-4.9L18 8" /><path d="M18 4v4h-4" /><path d="M20 13a7 7 0 0 1-12 4.9L6 16" /><path d="M6 20v-4h4" />
+            break;
+        case "users":
+            <circle cx="9" cy="8.5" r="3.5" /><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.8c1.6.6 2.7 2.2 3 4.7" />
+            break;
+        case "field":
+            <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" />
+            break;
+        case "receivable":
+            <path d="M4 7.5h16v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z" /><path d="M4 7.5 6.5 4h11L20 7.5" /><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5" />
+            break;
+        case "reconcile":
+            <path d="M7 4v16M17 4v16" /><path d="M4 8h6M14 16h6" /><path d="m10 12 4 0" />
+            break;
+        case "dispute":
+            <path d="M12 3.5 21 19.5H3z" /><path d="M12 10v4M12 17v.01" />
+            break;
+        case "route":
+            <circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8" />
+            break;
+        case "risk":
+            <path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z" /><path d="m9 12 2.2 2.2L15.5 10" />
+            break;
+        case "chart":
+            <path d="M4 20h16" /><path d="M7 16v-4M12 16V7M17 16v-6" />
+            break;
+        case "pos":
+            <rect x="6" y="3" width="12" height="18" rx="2.5" /><path d="M9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01" />
+            break;
+        case "webhook":
+            <path d="M9.5 8.5a3 3 0 1 1 4.6 2.5L17 16" /><circle cx="17.5" cy="17" r="2.5" /><path d="M14.5 17H8" /><circle cx="6.5" cy="17" r="2.5" /><path d="M7.7 14.8 11 9" />
+            break;
+        case "audit":
+            <path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A1.5 1.5 0 0 1 6 19V4.5a1 1 0 0 1 1-1z" /><path d="M13.5 3.5V8h4.5M9 12h6M9 15.5h6" />
+            break;
+        case "team":
+            <circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
+            break;
+        case "lock":
+            <rect x="4.5" y="10.5" width="15" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+            break;
+        case "settings":
+            <path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />
+            break;
+        case "logout":
+            <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l-4-4 4-4M6 12h10" />
+            break;
+        case "plus":
+            <path d="M12 5v14M5 12h14" />
+            break;
+        case "arrow-right":
+            <path d="M5 12h14M13 6l6 6-6 6" />
+            break;
+        case "more":
+            <circle cx="6" cy="12" r=".6" /><circle cx="12" cy="12" r=".6" /><circle cx="18" cy="12" r=".6" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+}

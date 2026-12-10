@@ -153,6 +153,20 @@ public sealed class PanelFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task Login_with_blank_tenant_code_should_succeed_for_single_membership()
+    {
+        // Tarayıcı boş bırakılan "işyeri kodu" alanını "" olarak gönderir; tek üyelikli
+        // kullanıcı bu durumda koda gerek duymadan girebilmeli.
+        var (_, email) = await SeedTenantWithUserAsync("Tek Üyelik İşyeri");
+        var panel = CreatePanelClient();
+
+        var response = await LoginAsync(panel, email, slug: "");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        response.Headers.Location!.ToString().ShouldBe("/");
+    }
+
+    [Fact]
     public async Task Panel_gercek_odemeleri_ve_rota_gerekcesini_gostermeli()
     {
         var (tenant, email) = await SeedTenantWithUserAsync("Poyra Deneme A.Ş.");
@@ -196,7 +210,7 @@ public sealed class PanelFlowTests : IDisposable
 
         var listB = await panelB.GetStringAsync("/odemeler");
         listB.ShouldNotContain(paymentA[..14]);
-        listB.ShouldContain("Görüntülenecek ödeme yok");
+        listB.ShouldContain("Henüz ödeme yok");
 
         // Doğrudan URL ile de erişilemez (RLS + global filtre)
         var detailB = await panelB.GetStringAsync($"/odemeler/{paymentA}");
@@ -248,7 +262,7 @@ public sealed class PanelFlowTests : IDisposable
         var statementId = ExtractStatementId(list);
         var report = await panel.GetStringAsync($"/mutabakat/{statementId}");
         report.ShouldContain("Komisyon denetimi");
-        report.ShouldContain("fazla kesim — itiraz edilebilir");
+        report.ShouldContain("fazla kesinti, bankaya itiraz edilebilir");
         report.ShouldContain(orderId);
     }
 

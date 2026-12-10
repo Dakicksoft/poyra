@@ -7,7 +7,12 @@
 
 <PageTitle>Abonelikler — Poyra</PageTitle>
 
-<h1>Abonelikler</h1>
+<div class="page-head">
+    <div>
+        <h1>Abonelikler</h1>
+        <p class="lead">Düzenli tahsilatlar kayıtlı kart üzerinden otomatik çekilir. Çekilemeyen faturalar yeniden tahsilat kuyruğuna girer.</p>
+    </div>
+</div>
 
 @if (PanelFlash.Reveal(Sonuc) is { } sonucMesaj)
 {
@@ -21,11 +26,11 @@
 @if (_dunning.Count > 0)
 {
     <div class="alert warn" role="status">
-        @_dunning.Count fatura kurtarma kuyruğunda —
-        toplam @Fmt.Money(_dunning.Sum(i => i.AmountMinor), "TRY") risk altında.
+        @_dunning.Count fatura yeniden tahsilat kuyruğunda. Toplam
+        @Fmt.Money(_dunning.Sum(i => i.AmountMinor), "TRY") henüz tahsil edilemedi.
     </div>
 
-    <h2>Kurtarma kuyruğu</h2>
+    <h2>Yeniden tahsilat kuyruğu</h2>
     <div class="table-wrap">
         <table>
             <thead>
@@ -84,7 +89,7 @@
     {
         <div class="empty-state">
             <p class="es-title">Filtreyle eşleşen abonelik yok</p>
-            <p class="es-hint"><a href="/abonelikler">Filtreyi temizle</a> — tüm abonelikleri gör.</p>
+            <p class="es-hint"><a href="/abonelikler">Süzgeci temizleyip</a> tüm abonelikleri görün.</p>
         </div>
     }
     else
@@ -92,8 +97,8 @@
         <div class="empty-state">
             <p class="es-title">Henüz abonelik yok</p>
             <p class="es-hint">
-                Abonelik, kayıtlı kartla <span class="mono">POST /v1/subscriptions</span>
-                çağrısıyla başlar — önce aşağıdan bir plan tanımlayın.
+                Önce aşağıdan bir plan tanımlayın. Abonelik, kayıtlı kartla
+                <span class="mono">POST /v1/subscriptions</span> çağrısıyla başlar.
             </p>
         </div>
     }
@@ -156,7 +161,7 @@ else
                                     </form>
                                 }
                                 <a href="/abonelikler/@subscription.Id"
-                                   title="Geri alınamaz — onay detay sayfasında istenir">Hemen iptal…</a>
+                                   title="Geri alınamaz. Onay detay sayfasında istenir.">Hemen iptal et</a>
                             }
                         </td>
                     </tr>
@@ -169,7 +174,7 @@ else
 <h2>Planlar</h2>
 @if (_plans.Count == 0)
 {
-    <p class="empty">Plan yok — abonelik başlatmak için önce bir plan tanımlayın.</p>
+    <p class="empty">Henüz plan yok. Abonelik başlatmak için önce bir plan tanımlayın.</p>
 }
 else
 {
@@ -224,7 +229,9 @@ else
 
 @if (_canManagePlans)
 {
-    <h3>Yeni plan</h3>
+    <details class="composer" open="@(_plans.Count == 0)">
+    <summary>Yeni plan</summary>
+    <div class="composer-body">
     <form method="post" action="/abonelikler/plan" class="filters">
         <AntiforgeryToken />
         <label>
@@ -255,9 +262,11 @@ else
         <button type="submit" class="primary">Plan oluştur</button>
     </form>
     <p class="hint">
-        Plan tutarı sonradan DEĞİŞTİRİLEMEZ — mevcut abonelerin fiyatını sessizce
-        yükseltmemek için. Zam yeni plan açıp abonelikleri taşımakla yapılır.
+        Plan tutarı sonradan değiştirilemez; böylece mevcut abonelerin fiyatı habersiz
+        artmaz. Fiyat değişikliği için yeni plan açıp abonelikleri taşıyın.
     </p>
+    </div>
+    </details>
 }
 
 @code {
