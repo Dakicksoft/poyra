@@ -14,12 +14,18 @@ public sealed class ExceptionHandlingMiddleware(
         }
         catch (ValidationException ex) when (!context.Response.HasStarted)
         {
-            await WriteAsync(context, 400, "validation_failed", "Doğrulama hatası.",
+            await ApiErrorResponse.WriteAsync(context, 400, "validation_failed", "Doğrulama hatası.",
                 ex.Errors.Select(e => new { field = e.PropertyName, message = e.ErrorMessage }));
         }
         catch (PoyraException ex) when (!context.Response.HasStarted)
         {
-            await WriteAsync(context, ex.StatusCode, ex.Code, ex.Message, null);
+            await ApiErrorResponse.WriteAsync(context, ex.StatusCode, ex.Code, ex.Message);
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            // İstemci bağlantıyı kapattı: yazılacak bir yanıt yok, bu bir sunucu hatası da değil.
+            // Genel yakalayıcıya düşerse her kopan bağlantı "İşlenmemiş hata" alarmı üretirdi.
+            logger.LogDebug("İstemci isteği iptal etti: {Path}", context.Request.Path);
         }
         catch (Exception ex) when (!context.Response.HasStarted)
         {
@@ -27,13 +33,7 @@ public sealed class ExceptionHandlingMiddleware(
             var message = environment.IsProduction()
                 ? "Beklenmeyen bir hata oluştu."
                 : $"{ex.GetType().Name}: {ex.Message}";
-            await WriteAsync(context, 500, "internal_error", message, null);
+            await ApiErrorResponse.WriteAsync(context, 500, "internal_error", message);
         }
-    }
-
-    private static Task WriteAsync(HttpContext ctx, int status, string code, string message, object? errors)
-    {
-        ctx.Response.StatusCode = status;
-        return ctx.Response.WriteAsJsonAsync(new { code, message, errors });
     }
 }

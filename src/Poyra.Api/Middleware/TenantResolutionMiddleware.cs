@@ -1,7 +1,6 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Poyra.Api.Infrastructure;
 using Poyra.Modules.Tenancy;
 using Poyra.Modules.Tenancy.Infrastructure;
 using Poyra.Modules.Tenancy.Security;
@@ -61,7 +60,7 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
             var adminKey = configuration["Platform:AdminKey"];
             var provided = context.Request.Headers[PlatformKeyHeader].ToString();
 
-            if (string.IsNullOrEmpty(adminKey) || !FixedTimeEquals(provided, adminKey))
+            if (string.IsNullOrEmpty(adminKey) || !SecretComparer.FixedTimeEquals(provided, adminKey))
             {
                 await DenyAsync(context, 401, "platform_key_required", "Geçerli X-Platform-Key başlığı gerekli.");
                 return;
@@ -175,12 +174,6 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
            || path.StartsWithSegments("/v1/auth/email/send-verification")
            || path.StartsWithSegments("/v1/tenants/me");
 
-    private static bool FixedTimeEquals(string a, string b)
-        => CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
-
-    private static Task DenyAsync(HttpContext ctx, int status, string code, string message)
-    {
-        ctx.Response.StatusCode = status;
-        return ctx.Response.WriteAsJsonAsync(new { code, message, errors = (object?)null });
-    }
+    private static Task DenyAsync(HttpContext context, int status, string code, string message)
+        => ApiErrorResponse.WriteAsync(context, status, code, message);
 }

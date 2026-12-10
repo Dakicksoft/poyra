@@ -34,7 +34,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, ILogger<Idempote
 
         if (key.Length > MaxKeyLength)
         {
-            await WriteErrorAsync(context, 400, "idempotency.key_too_long",
+            await ApiErrorResponse.WriteAsync(context, 400, "idempotency.key_too_long",
                 $"Idempotency-Key en çok {MaxKeyLength} karakter olabilir.");
             return;
         }
@@ -148,22 +148,21 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, ILogger<Idempote
 
         if (existing is null)
         {
-            await context.Response.WriteAsJsonAsync(
-                new { code = "idempotency.unavailable", message = "Tekrar deneyin.", errors = (object?)null });
-            context.Response.StatusCode = 503;
+            // 23505 aldık ama kayıt görünmüyor: çakışan istek kaydını bu arada geri almış.
+            await ApiErrorResponse.WriteAsync(context, 503, "idempotency.unavailable", "Tekrar deneyin.");
             return;
         }
 
         if (existing.RequestHash != requestHash)
         {
-            await WriteErrorAsync(context, 409, "idempotency.key_reused",
+            await ApiErrorResponse.WriteAsync(context, 409, "idempotency.key_reused",
                 "Bu Idempotency-Key farklı bir istek için kullanılmış. Her işlem için yeni anahtar üretin.");
             return;
         }
 
         if (existing.IsStale(clock.UtcNow))
         {
-            await WriteErrorAsync(context, 409, "idempotency.stale",
+            await ApiErrorResponse.WriteAsync(context, 409, "idempotency.stale",
                 "Bu anahtarla başlayan istek tamamlanmadı ve durumu bilinmiyor. "
                 + "Ödemenin durumunu sorgulayın; gerekirse YENİ bir anahtarla tekrar deneyin.");
             return;
@@ -171,7 +170,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, ILogger<Idempote
 
         if (!existing.IsCompleted)
         {
-            await WriteErrorAsync(context, 409, "idempotency.in_progress",
+            await ApiErrorResponse.WriteAsync(context, 409, "idempotency.in_progress",
                 "Aynı anahtarla bir istek hâlâ işleniyor. Kısa süre sonra tekrar deneyin.");
             return;
         }
@@ -185,13 +184,18 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, ILogger<Idempote
         }
     }
 
+    // Her istekte çalışır: LINQ + closure yerine düz döngü, ayırma yapmaz.
     private static bool ShouldGuard(HttpContext context)
-        => HttpMethods.IsPost(context.Request.Method)
-           && Guarded.Any(prefix => context.Request.Path.StartsWithSegments(prefix));
-
-    private static Task WriteErrorAsync(HttpContext context, int status, string code, string message)
     {
-        context.Response.StatusCode = status;
-        return context.Response.WriteAsJsonAsync(new { code, message, errors = (object?)null });
+        if (!HttpMethods.IsPost(context.Request.Method))
+            return false;
+
+        foreach (var prefix in Guarded)
+        {
+            if (context.Request.Path.StartsWithSegments(prefix))
+                return true;
+        }
+
+        return false;
     }
 }

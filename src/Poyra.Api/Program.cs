@@ -52,14 +52,14 @@ builder.Services.AddScoped<AuditSaveChangesInterceptor>(sp =>
     new AuditSaveChangesInterceptor(sp.GetRequiredService<IClock>()));
 builder.Services.AddSingleton<ICredentialProtector, AesGcmCredentialProtector>();
 
-builder.Services.AddSingleton<Poyra.SharedKernel.Notifications.INotificationPublisher>(sp =>
-    new Poyra.Persistence.Notifications.PostgresNotificationPublisher(
-        sp.GetRequiredService<IConfiguration>().GetConnectionString("Poyra")!,
-        sp.GetRequiredService<ILogger<Poyra.Persistence.Notifications.PostgresNotificationPublisher>>()));
-
 var connectionString = builder.Configuration.GetConnectionString("Poyra");
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("ConnectionStrings:Poyra tanımlı değil.");
+
+builder.Services.AddSingleton<Poyra.SharedKernel.Notifications.INotificationPublisher>(sp =>
+    new Poyra.Persistence.Notifications.PostgresNotificationPublisher(
+        connectionString,
+        sp.GetRequiredService<ILogger<Poyra.Persistence.Notifications.PostgresNotificationPublisher>>()));
 
 builder.Services.AddModuleDbContext<TenancyDbContext>(connectionString, TenancyDbContext.MigrationsHistoryTable);
 builder.Services.AddModuleDbContext<ConnectorsDbContext>(connectionString, ConnectorsDbContext.MigrationsHistoryTable);
@@ -218,8 +218,8 @@ var demoOptions = app.Configuration.GetSection(DemoSeedOptions.Section).Get<Demo
 if (demoOptions.Enabled)
 {
     await using var demoScope = app.Services.CreateAsyncScope();
-    await DemoDataWriter.RunLockedAsync(connectionString, async () =>
-        await DemoDataSeeder.SeedAsync(
+    await DemoDataWriter.RunLockedAsync(connectionString, () =>
+        DemoDataSeeder.SeedAsync(
             demoOptions,
             ct => DemoDataWriter.TenantExistsAsync(demoScope.ServiceProvider, ct),
             ct => DemoDataWriter.WriteAsync(demoScope.ServiceProvider, demoOptions, app.Logger, ct),
@@ -287,7 +287,7 @@ using (var scope = app.Services.CreateScope())
         "field-outcome-resolve", j => j.ResolveAsync(), "*/5 * * * *");
 }
 
-app.Run();
+await app.RunAsync();
 
 namespace Poyra.Api
 {
