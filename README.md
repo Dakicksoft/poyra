@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/Dakicksoft/poyra/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Dakicksoft/poyra/actions/workflows/ci.yml)
 [![Lisans: AGPL-3.0](https://img.shields.io/badge/Lisans-AGPL--3.0-blue.svg)](LICENSE)
-[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
+[![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)](https://dotnet.microsoft.com/)
 [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-336791)](https://www.postgresql.org/)
 [![Testler](https://img.shields.io/badge/testler-1.197%20ge%C3%A7ti-brightgreen)](#testler)
 
@@ -450,7 +450,7 @@ sequenceDiagram
 
 ## Hızlı başlangıç (geliştirme ortamı)
 
-**Gereksinimler:** [.NET 10 SDK](https://dotnet.microsoft.com/download) · Docker
+**Gereksinimler:** [.NET 11 SDK](https://dotnet.microsoft.com/download) · Docker
 
 **Tek komut** — .NET Aspire veritabanını, üç host'u ve aralarındaki bağlantıları birlikte ayağa kaldırır:
 
@@ -761,7 +761,7 @@ uygular (`Database:AutoMigrate`).
 ```bash
 # JDK 21 gerekir; çözüm dosyasında DEĞİL, ayrı derlenir.
 # Release şart: Debug paketi Fast Deployment kullanır, adb install ile açılmaz.
-dotnet build src/Poyra.Field.App -f net10.0-android -c Release
+dotnet build src/Poyra.Field.App -f net11.0-android -c Release
 ```
 
 Kuyruk/senkron mantığı `Poyra.Field.Core`'dadır (testli); MAUI ince kabuktur.

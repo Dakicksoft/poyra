@@ -32,7 +32,6 @@ internal sealed class WebhookEndpointConfiguration : IEntityTypeConfiguration<We
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Url).HasMaxLength(2000);
-        b.Property(x => x.EventTypes).HasColumnType("text[]");
         b.HasIndex(x => x.TenantId);
     }
 }

@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Sürüm numarası dışarıdan gelir (CI: release etiketi). Verilmezse
@@ -12,7 +12,7 @@ RUN dotnet restore src/Poyra.Panel/Poyra.Panel.csproj
 RUN dotnet publish src/Poyra.Panel/Poyra.Panel.csproj -c Release -o /app --no-restore \
     $([ -n "$VERSION" ] && echo "-p:Version=$VERSION")
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # Kök olmayan kullanıcı: .NET imajları hazır 'app' kullanıcısıyla gelir (UID 1654).

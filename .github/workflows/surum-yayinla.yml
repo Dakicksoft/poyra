@@ -69,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '10.0.x' }
+        with: { dotnet-version: '11.0.x' }
       # Tam süit PR'da koştu; burada son bir emniyet kemeri (Docker'sız, hızlı).
       - run: ./scripts/test-hizli.sh
 

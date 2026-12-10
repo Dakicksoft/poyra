@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Sürüm numarası dışarıdan gelir (CI: release etiketi). Verilmezse
@@ -11,7 +11,7 @@ RUN dotnet restore src/Poyra.Api/Poyra.Api.csproj
 RUN dotnet publish src/Poyra.Api/Poyra.Api.csproj -c Release -o /app --no-restore \
     $([ -n "$VERSION" ] && echo "-p:Version=$VERSION")
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # wget YALNIZ healthcheck için. aspnet imajında ne wget ne curl vardır; HTTP yoklaması

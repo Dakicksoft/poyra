@@ -99,7 +99,11 @@ public sealed class PanelDavranisTests(PoyraAppFixture uygulama, ITestOutputHelp
         var konsolHatalari = new List<string>();
         Sayfa.Console += (_, ileti) =>
         {
-            if (ileti.Type == "error") konsolHatalari.Add(ileti.Text);
+            // .NET 11 SDK'sı Debug derlemelerine Hot Reload "browser tools" betiği ekler; betik
+            // yalnız dotnet watch/VS'nin sunduğu ayar dosyasını ister ve burada 404 alır.
+            // Uygulamanın değil geliştirme aracının gürültüsüdür (publish çıktısında yoktur).
+            if (ileti.Type == "error" && !ileti.Location.Contains("/_framework/dotnet-browser-tools/"))
+                konsolHatalari.Add(ileti.Text);
         };
 
         var yanit = await Sayfa.GotoAsync($"{Uygulama.PanelAdres}{yol}");
