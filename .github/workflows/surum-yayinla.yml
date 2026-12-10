@@ -1,24 +1,38 @@
-# Sürüm yayınla — GitFlow'un "main'e girdi, sürüm çıkar" adımı.
+# Sürüm yayınla — etiketle sürüm modeli. main ve release/* dalı YOK.
 #
-# main'e her itmede koşar ama YALNIZ Directory.Build.props'taki sürümün etiketi
-# yoksa iş yapar (idempotent: aynı sürüm iki kez yayınlanmaz).
+# Elle tetiklenir: Actions → Sürüm yayınla → Run workflow
+#   "Use workflow from" : develop  (normal sürüm)
+#                         hotfix/x.y.z (yayınlanmış bir sürüme acil düzeltme)
+#   version             : 0.3.0 (SemVer, başında v yok)
 #
-# Sırayla: sürümü oku → üç konteyner imajını GHCR'a yükle → etiket + GitHub sürümü
-#          → main'i develop'a geri birleştirecek PR'ı aç.
+# Sırayla:
+#   1) prepare : dalı + numarayı doğrular, etiket yoksa Directory.Build.props'u yükseltip
+#                aynı dala commit'ler (numara zaten oysa commit atlanır).
+#   2) verify  : TAM CI'ı (hızlı katman + tam süit + kapsam kapısı) o commit üzerinde koşar.
+#   3) images  : üç konteyner imajını GHCR'a yükler (amd64 + arm64).
+#   4) release : vX.Y.Z etiketini + GitHub sürümünü o commit'e atar.
 #
-# NOT: etiketi bu iş akışı atar. GITHUB_TOKEN ile atılan etiket başka bir iş akışını
-# TETİKLEMEZ (GitHub'ın döngü koruması) — bu yüzden her şey tek iş akışında toplandı.
+# Yarıda kalırsa AYNI numarayla yeniden çalıştırmak güvenlidir: etiket yalnız en sonda
+# atılır, yükseltme commit'i zaten varsa yeniden atılmaz.
+#
+# Hotfix: `git switch -c hotfix/0.2.1 v0.2.0` → düzeltmeyi commit'le, it (CI koşar) →
+# bu iş akışını hotfix/0.2.1 dalından 0.2.1 ile çalıştır → düzeltme commit'ini develop'a
+# CHERRY-PICK et (dalı birleştirme: Directory.Build.props'taki numara çakışır).
+#
+# NOT: yükseltme commit'i GITHUB_TOKEN ile itilir ve GitHub bu itme için CI'ı ayrıca
+# TETİKLEMEZ (döngü koruması). Bu istenen davranış: o commit zaten 2. adımda test edilir.
 name: Sürüm yayınla
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Sürüm numarası — SemVer, başında v OLMADAN (örn. 0.3.0)'
+        required: true
+        type: string
 
 permissions:
-  contents: write
-  packages: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: surum-yayinla
@@ -26,70 +40,151 @@ concurrency:
 
 env:
   DOTNET_NOLOGO: true
-  KAYIT: ghcr.io
+  REGISTRY: ghcr.io
 
 jobs:
-  surum:
-    name: Sürüm gerekiyor mu?
+  prepare:
+    name: Doğrula + sürümü yükselt
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     outputs:
-      numara: ${{ steps.oku.outputs.numara }}
-      gerekli: ${{ steps.oku.outputs.gerekli }}
-      sahip: ${{ steps.oku.outputs.sahip }}
+      version: ${{ steps.info.outputs.version }}
+      sha: ${{ steps.bump.outputs.sha }}
+      owner: ${{ steps.info.outputs.owner }}
+      previous_tag: ${{ steps.info.outputs.previous_tag }}
+      is_latest: ${{ steps.info.outputs.is_latest }}
+      is_prerelease: ${{ steps.info.outputs.is_prerelease }}
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-
-      - id: oku
+      # Girdiler ENV ile geçer, run satırına ${{ }} ile gömülmez (betik enjeksiyonu).
+      - name: Dalı ve sürüm numarasını doğrula
+        env:
+          VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
         run: |
-          set -e
-          NUMARA=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' Directory.Build.props | head -1)
-          if [ -z "$NUMARA" ]; then
-            echo "HATA: Directory.Build.props içinde <Version> bulunamadı." >&2
+          case "$REF" in
+            refs/heads/develop|refs/heads/hotfix/*) ;;
+            *)
+              echo "HATA: sürüm yalnız develop veya hotfix/* dalından çıkar (seçilen: $REF)." >&2
+              exit 1 ;;
+          esac
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "HATA: '$VERSION' SemVer değil. Beklenen biçim: 0.3.0 (başında v yok)." >&2
             exit 1
           fi
-          echo "numara=$NUMARA" >> "$GITHUB_OUTPUT"
-          # GHCR imaj adları küçük harf olmak ZORUNDA (Dakicksoft → dakicksoft)
-          echo "sahip=$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-          if git rev-parse -q --verify "refs/tags/v$NUMARA" >/dev/null; then
-            echo "gerekli=false" >> "$GITHUB_OUTPUT"
-            echo "v$NUMARA zaten yayınlanmış — atlanıyor." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "gerekli=true" >> "$GITHUB_OUTPUT"
-            echo "### Yayınlanacak sürüm: v$NUMARA" >> "$GITHUB_STEP_SUMMARY"
+      # Yükseltme commit'ini itebilmek için kimlik bilgisi bilerek saklanır.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: info
+        name: Etiket durumu ve sürüm bilgileri
+        env:
+          VERSION: ${{ inputs.version }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -e
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "HATA: v$VERSION etiketi zaten var — yayınlanmış sürüm yeniden yayınlanamaz." >&2
+            exit 1
           fi
 
-  dogrula:
-    name: Yayın öncesi test
-    needs: surum
-    if: needs.surum.outputs.gerekli == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { global-json-file: global.json }
-      # Tam süit PR'da koştu; burada son bir emniyet kemeri (Docker'sız, hızlı).
-      - run: ./scripts/test-hizli.sh
+          # Ön sürüm (0.3.0-rc.1) GitHub'da "pre-release" olur ve :latest'i taşımaz.
+          case "$VERSION" in *-*) PRERELEASE=true ;; *) PRERELEASE=false ;; esac
 
-  paketler:
-    name: ${{ matrix.uygulama }} imajı
-    needs: [surum, dogrula]
+          # Kararlı etiketler (ön sürümler hariç), başındaki v atılmış.
+          STABLE=$(git tag --list 'v*' | sed 's/^v//' | grep -Ev -- '-' || true)
+
+          # :latest ve GitHub'ın "Latest" işareti yalnız EN YÜKSEK kararlı sürüme gider:
+          # 0.3.0 yayındayken çıkan 0.2.1 hotfix'i latest'i geriye çekmemeli.
+          HIGHEST=$(printf '%s\n%s\n' "$STABLE" "$VERSION" | sed '/^$/d' | sort -V | tail -1)
+          if [ "$PRERELEASE" = false ] && [ "$HIGHEST" = "$VERSION" ]; then
+            LATEST=true
+          else
+            LATEST=false
+          fi
+
+          # Sürüm notları bu sürümden HEMEN ÖNCEKİ kararlı etiketten itibaren üretilir.
+          PREVIOUS=$(printf '%s\n%s\n' "$STABLE" "$VERSION" | sed '/^$/d' | sort -V -u \
+            | grep -Fx -B1 -- "$VERSION" | grep -Fxv -- "$VERSION" || true)
+
+          {
+            echo "version=$VERSION"
+            echo "is_prerelease=$PRERELEASE"
+            echo "is_latest=$LATEST"
+            echo "previous_tag=${PREVIOUS:+v$PREVIOUS}"
+            # GHCR imaj adları küçük harf olmak ZORUNDA (Dakicksoft → dakicksoft)
+            echo "owner=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Yayınlanacak sürüm: v$VERSION"
+            echo "- Dal: \`$GITHUB_REF_NAME\`"
+            echo "- Önceki sürüm: ${PREVIOUS:+v$PREVIOUS}${PREVIOUS:-yok}"
+            echo "- :latest / Latest: $LATEST · Ön sürüm: $PRERELEASE"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - id: bump
+        name: Directory.Build.props'u yükselt ve dala it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -e
+          # Tek sürüm kaynağı: Directory.Build.props
+          CURRENT=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' Directory.Build.props | head -1)
+          if [ "$CURRENT" = "$VERSION" ]; then
+            echo "Sürüm zaten $VERSION — yükseltme commit'i atlanıyor (yeniden çalıştırma)."
+          else
+            sed -i "s|<Version>[^<]*</Version>|<Version>$VERSION</Version>|" Directory.Build.props
+            grep -q "<Version>$VERSION</Version>" Directory.Build.props
+
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "chore(surum): $VERSION"
+            # Hızlı ileri itme: tetiklemeden sonra dala yeni commit geldiyse REDDEDİLİR ve
+            # iş durur. Bu bilerek: test edilen commit ile dalın ucu ayrışmasın.
+            if ! git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+              echo "HATA: $GITHUB_REF_NAME tetiklemeden sonra ilerlemiş. Yeniden çalıştırın." >&2
+              exit 1
+            fi
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # Yayından önceki KAPI: develop'taki CI'ın birebir aynısı, yükseltme commit'i üzerinde.
+  verify:
+    name: Yayın öncesi tam CI
+    needs: prepare
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  images:
+    name: ${{ matrix.app }} imajı
+    needs: [prepare, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - uygulama: api
-            proje: Poyra.Api
-          - uygulama: panel
-            proje: Poyra.Panel
-          - uygulama: checkout
-            proje: Poyra.Checkout
+          - app: api
+            project: Poyra.Api
+          - app: panel
+            project: Poyra.Panel
+          - app: checkout
+            project: Poyra.Checkout
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -97,7 +192,7 @@ jobs:
       - name: GHCR'a giriş
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.KAYIT }}
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
@@ -105,62 +200,63 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: src/${{ matrix.proje }}/Dockerfile
+          file: src/${{ matrix.project }}/Dockerfile
           # Sunucular çoğunlukla amd64, geliştirici makineleri arm64 (Apple Silicon).
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
-            VERSION=${{ needs.surum.outputs.numara }}
+            VERSION=${{ needs.prepare.outputs.version }}
+          # :latest yalnız en yüksek kararlı sürümde (boş satır yok sayılır).
           tags: |
-            ${{ env.KAYIT }}/${{ needs.surum.outputs.sahip }}/poyra-${{ matrix.uygulama }}:${{ needs.surum.outputs.numara }}
-            ${{ env.KAYIT }}/${{ needs.surum.outputs.sahip }}/poyra-${{ matrix.uygulama }}:latest
+            ${{ env.REGISTRY }}/${{ needs.prepare.outputs.owner }}/poyra-${{ matrix.app }}:${{ needs.prepare.outputs.version }}
+            ${{ needs.prepare.outputs.is_latest == 'true' && format('{0}/{1}/poyra-{2}:latest', env.REGISTRY, needs.prepare.outputs.owner, matrix.app) || '' }}
           labels: |
-            org.opencontainers.image.title=Poyra ${{ matrix.uygulama }}
+            org.opencontainers.image.title=Poyra ${{ matrix.app }}
             org.opencontainers.image.description=Türkiye'nin açık kaynak ödeme mühendisliği platformu
-            org.opencontainers.image.version=${{ needs.surum.outputs.numara }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.licenses=AGPL-3.0-or-later
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.uygulama }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.uygulama }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.sha }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-  yayin:
+  release:
     name: Etiket + GitHub sürümü
-    needs: [surum, paketler]
+    needs: [prepare, images]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-
-      # gh release create etiketi de atar — ayrı bir push adımı gerekmez.
+      # gh release create etiketi de atar — ayrı bir push adımı gerekmez. Etiket
+      # GITHUB_TOKEN ile atıldığı için başka bir iş akışını tetiklemez.
       - name: GitHub sürümünü oluştur
         env:
           GH_TOKEN: ${{ github.token }}
-          V: v${{ needs.surum.outputs.numara }}
-          SAHIP: ${{ needs.surum.outputs.sahip }}
-          NUMARA: ${{ needs.surum.outputs.numara }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          OWNER: ${{ needs.prepare.outputs.owner }}
+          PREVIOUS_TAG: ${{ needs.prepare.outputs.previous_tag }}
+          IS_LATEST: ${{ needs.prepare.outputs.is_latest }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
         run: |
           set -e
-          # Bir önceki sürüm etiketi varsa notlar oradan itibaren üretilir; ilk
-          # sürümde böyle bir etiket yoktur ve bayrak hiç verilmez (boş değer hata olurdu).
-          ONCEKI=$(git tag --list 'v*' --sort=-v:refname | head -1)
-          BASLANGIC=""
-          [ -n "$ONCEKI" ] && BASLANGIC="--notes-start-tag $ONCEKI"
+          ARGS=(--target "$SHA" --title "Poyra v$VERSION" --generate-notes "--latest=$IS_LATEST")
+          # İlk sürümde önceki etiket yoktur; bayrak hiç verilmez (boş değer hata olurdu).
+          [ -n "$PREVIOUS_TAG" ] && ARGS+=(--notes-start-tag "$PREVIOUS_TAG")
+          [ "$IS_PRERELEASE" = true ] && ARGS+=(--prerelease)
 
           # --notes içeriği, --generate-notes ile üretilen değişiklik listesinin ÜSTÜNE eklenir.
-          gh release create "$V" \
-            --target "${{ github.sha }}" \
-            --title "Poyra $V" \
-            --generate-notes $BASLANGIC \
-            --notes "$(cat <<NOT
+          NOTES=$(cat <<NOT
           ## Konteyner imajları
 
           Bu sürüm GHCR'da yayımlandı (linux/amd64 + linux/arm64):
 
           \`\`\`bash
-          docker pull ghcr.io/$SAHIP/poyra-api:$NUMARA
-          docker pull ghcr.io/$SAHIP/poyra-panel:$NUMARA
-          docker pull ghcr.io/$SAHIP/poyra-checkout:$NUMARA
+          docker pull ghcr.io/$OWNER/poyra-api:$VERSION
+          docker pull ghcr.io/$OWNER/poyra-panel:$VERSION
+          docker pull ghcr.io/$OWNER/poyra-checkout:$VERSION
           \`\`\`
 
           Kurulum: [poyra-docs.dakicksoft.com](https://poyra-docs.dakicksoft.com/tr/kurulum/docker)
@@ -168,23 +264,6 @@ jobs:
           > Sertifikasyon bekleyen konnektörlerle üretim trafiği açmadan önce
           > sağlayıcı dokümanıyla doğrulama yapın — ayrıntı README'de.
           NOT
-          )"
+          )
 
-      - name: main'i develop'a geri birleştir
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          git fetch origin develop main
-          # Sürüm yükseltme commit'i develop'a dönmezse bir sonraki sürümde çakışır.
-          if [ -z "$(git log origin/develop..origin/main --oneline)" ]; then
-            echo "develop zaten güncel — geri birleştirme gerekmiyor." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if gh pr list --base develop --head main --state open --json number --jq '.[0].number' | grep -q '[0-9]'; then
-            echo "Açık geri birleştirme PR'ı zaten var." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          gh pr create --base develop --head main \
-            --title "Geri birleştirme: v${{ needs.surum.outputs.numara }} → develop" \
-            --body "Sürüm dalındaki sürüm yükseltmesi ve düzeltmeler develop'a dönüyor (GitFlow geri birleştirme adımı)."
+          gh release create "v$VERSION" "${ARGS[@]}" --notes "$NOTES"

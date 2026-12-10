@@ -8,19 +8,32 @@
 name: CI
 
 on:
-  # feature/* dalları bilerek YOK: onların PR'ı zaten develop'a açılır ve aşağıdaki
-  # pull_request tetikleyicisiyle koşar. İkisi birden olsaydı her itmede CI iki kez koşardı.
+  # main ve release/** YOK: sürüm modeli etiketlidir (bkz. surum-yayinla.yml).
+  # feature/* dalları da bilerek YOK: onların PR'ı develop'a açılır ve pull_request ile
+  # koşar. İkisi birden olsaydı her itmede CI iki kez koşardı.
+  # hotfix/** bir sürüm etiketinden açılan bakım dalıdır; ona doğrudan itilir.
   push:
-    branches: [main, develop, 'release/**', 'hotfix/**']
+    branches: [develop, 'hotfix/**']
   pull_request:
-    branches: [main, develop]
+    branches: [develop]
   workflow_dispatch:
+  # Sürüm yayınla bu iş akışını yayından önceki KAPI olarak çağırır: imaj ve etiket
+  # ancak tam süit + kapsam kapısı yeşilse çıkar.
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Test edilecek commit (boşsa tetikleyen commit)'
+        required: false
+        type: string
+        default: ''
 
 # PR'da yeni itme gelirse eskisini iptal et — runner boşa çalışmasın.
-# Kalıcı dallarda (develop, main, release/**) İPTAL YOK: arka arkaya iki merge gelince
-# ilk commit'in CI sonucu kaybolmasın; kırığı hangi commit'in getirdiği görünür kalsın.
+# Kalıcı dallarda İPTAL YOK: arka arkaya iki itme gelince ilk commit'in CI sonucu
+# kaybolmasın; kırığı hangi commit'in getirdiği görünür kalsın.
+# Grupta olay adı da var: sürüm yayınlarken çağrılan CI (workflow_dispatch) develop'a
+# gelen sıradan bir itmenin CI'ıyla aynı kuyruğa düşüp iptal edilmesin.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -38,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
@@ -87,6 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4

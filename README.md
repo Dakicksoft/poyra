@@ -794,26 +794,31 @@ Kapsam, süreç ve test kuralları: [SECURITY.md](SECURITY.md)
 
 ## Sürüm ve dal modeli
 
-Poyra **GitFlow** kullanır. Sürüm numarasının tek kaynağı
+Poyra **etiketle sürüm** modeli kullanır: `main` ve `release/*` dalı yoktur, bir sürüm
+`develop` üzerindeki bir commit'e atılan `vX.Y.Z` etiketidir. Sürüm numarasının tek kaynağı
 [Directory.Build.props](Directory.Build.props) içindeki `<Version>`; aynı numara etikete,
 GitHub sürümüne, konteyner imajına ve API'nin `/health` yanıtına birlikte gider.
 
-| Dal | Rolü |
+| Dal / etiket | Rolü |
 |---|---|
 | `develop` | Geliştirmenin buluştuğu dal — `feature/*` buradan dallanır, buraya döner |
-| `release/x.y.z` | Sürüm hazırlığı; develop'tan açılır, sürüm numarası burada yükselir |
-| `main` | Üretimdeki kod; yalnız `release/*` ve `hotfix/*` birleşir, her birleşme bir sürümdür |
-| `hotfix/x.y.z` | Üretimdeki acil düzeltme; main'den açılır |
+| `vX.Y.Z` | Yayınlanmış sürüm — develop'taki (veya hotfix dalındaki) bir commit'in etiketi |
+| `hotfix/x.y.z` | Yayınlanmış bir sürüme acil düzeltme; o sürümün etiketinden açılır |
 
-Akış tek elle tetiklenir, gerisi otomatiktir:
+Sürüm tek elle tetiklenir, gerisi otomatiktir:
 
 ```
-Actions → "Sürüm hazırla" (sürüm no gir)
-   → release/x.y.z dalı açılır, sürüm yükseltilir, main'e PR açılır
-   → PR birleşince "Sürüm yayınla" devralır:
-        v.x.y.z etiketi · GitHub sürümü (değişiklik listesiyle)
-        · üç konteyner imajı GHCR'a (amd64 + arm64) · main → develop geri birleştirme PR'ı
+Actions → "Sürüm yayınla" → dal: develop, sürüm no gir
+   → Directory.Build.props yükseltilir, develop'a commit'lenir
+   → o commit üzerinde TAM CI koşar (hızlı katman + tam süit + kapsam kapısı)
+   → yeşilse: üç konteyner imajı GHCR'a (amd64 + arm64)
+            · vX.Y.Z etiketi · GitHub sürümü (değişiklik listesiyle)
 ```
+
+Hotfix: `git switch -c hotfix/0.2.1 v0.2.0` → düzeltmeyi commit'leyip itin → "Sürüm yayınla"yı
+`hotfix/0.2.1` dalından `0.2.1` ile çalıştırın → düzeltme commit'ini develop'a **cherry-pick**
+edin (dalı birleştirmeyin; `<Version>` satırı çakışır). `:latest` imajı yalnız en yüksek kararlı
+sürüme gider; eski bir sürüm hattına çıkan hotfix `latest`'i geriye çekmez.
 
 **Yayımlanan imajlar** ([GitHub Packages](https://github.com/Dakicksoft/poyra/pkgs/container/poyra-api)):
 
@@ -834,8 +839,8 @@ Katkılar memnuniyetle karşılanır:
 
 1. Büyük değişiklikten önce bir **issue** açıp yaklaşımı konuşalım — modül sınırları ve
    ilkeler (yukarıda) tasarım tartışmasının çerçevesidir.
-2. `develop`'tan `feature/...` dalı açın, değişikliği yapın; PR'ı **develop'a** açın
-   (`main` yalnız sürüm dallarını kabul eder). **Testsiz davranış değişikliği kabul edilmez**
+2. `develop`'tan `feature/...` dalı açın, değişikliği yapın; PR'ı **develop'a** açın.
+   **Testsiz davranış değişikliği kabul edilmez**
    (`dotnet test` yeşil olmalı — mimari testler dahil).
 3. Commit mesajları Türkçe ve [Conventional Commits](https://www.conventionalcommits.org/) düzenindedir:
    `feat(routing): …` · `fix(panel): …` · `docs: …`
