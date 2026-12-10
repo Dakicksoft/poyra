@@ -4,10 +4,10 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <InvariantGlobalization>false</InvariantGlobalization>
     <AnalysisLevel>latest</AnalysisLevel>
     <Version>0.1.7</Version>
+    <!-- NuGet'e paket yayımlanmaz; dağıtım Docker imajıyladır. -->
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 </Project>

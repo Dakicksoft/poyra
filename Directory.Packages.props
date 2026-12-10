@@ -1,50 +1,67 @@
 <Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!-- Aile sürümleri: aynı aileden paketler tek satırdan birlikte güncellenir -->
+  <PropertyGroup>
+    <AspireVersion>17.0.1</AspireVersion>
+    <EfCoreVersion>11.0.1</EfCoreVersion>
+    <MicrosoftExtensionsVersion>11.0.1</MicrosoftExtensionsVersion>
+    <NpgsqlVersion>11.0.0</NpgsqlVersion>
+    <OpenTelemetryVersion>1.21.0</OpenTelemetryVersion>
+    <HangfireVersion>1.8.25</HangfireVersion>
+    <FastEndpointsVersion>9.0.0</FastEndpointsVersion>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- API -->
-    <PackageVersion Include="Aspire.Dashboard.Sdk.osx-arm64" Version="17.0.1" />
-    <PackageVersion Include="FastEndpoints" Version="9.0.0" />
-    <PackageVersion Include="FastEndpoints.Swagger" Version="9.0.0" />
+    <PackageVersion Include="FastEndpoints" Version="$(FastEndpointsVersion)" />
+    <PackageVersion Include="FastEndpoints.Swagger" Version="$(FastEndpointsVersion)" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.5.0" />
     <!-- Data -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.20" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="$(NpgsqlVersion)" />
     <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
     <!-- Core -->
     <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.UserSecrets" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
     <!-- Background Jobs -->
-    <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
-    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.Core" Version="$(HangfireVersion)" />
+    <PackageVersion Include="Hangfire.AspNetCore" Version="$(HangfireVersion)" />
     <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
     <!-- Identity -->
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <!-- Geçişli sabitleme: IdentityModel.Tokens 8.25.0'ın getirdiği 10.0.2 açıklı (GHSA-jhxf-6qff-p2jg) -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="$(MicrosoftExtensionsVersion)" />
     <!-- Telemetry -->
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="Npgsql.OpenTelemetry" Version="$(NpgsqlVersion)" />
     <!-- Orkestrasyon (geliştirme) — Aspire paketleri aynı sürümde tutulur -->
-    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Dashboard.Sdk.osx-arm64" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
+    <!-- Field (MAUI saha uygulaması) -->
+    <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.20" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="$(MicrosoftExtensionsVersion)" />
     <!-- Test -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />

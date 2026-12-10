@@ -8,7 +8,6 @@
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
     <!-- Kapsam toplayıcı gerekmez (test projesi değil); tests/Directory.Build.props'un
          eklediği coverlet referansı burada anlamsız olurdu. -->
     <ExcludeCoverletCollector>true</ExcludeCoverletCollector>
