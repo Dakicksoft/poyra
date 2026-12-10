@@ -28,6 +28,16 @@ public sealed class CompleteHostedPaymentHandler(
 {
     public async Task<CallbackOutcome> Handle(CompleteHostedPaymentCommand command, CancellationToken ct)
     {
+        // Banka sunucu bildirimi ile tarayıcı yönlendirmesi AYNI ANDA gelebilir. Kilit
+        // olmadan ikisi de UsedAt'i boş görür, bankada tamamlama çağrısını iki kez yapar
+        // (3D Model'de bu ikinci bir provizyon isteğidir) ve iki "payment.succeeded" yazar.
+        // Token satırı transaction boyunca kilitli kalır: ikinci istek bekler, sonra
+        // UsedAt'i dolu görüp mevcut sonucu döner. Kilit tek ödemeyi etkiler ve en çok
+        // konnektör zaman aşımı kadar sürer.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM callback_tokens WHERE token = {command.Token} FOR UPDATE", ct);
+
         var token = await db.CallbackTokens.SingleOrDefaultAsync(t => t.Token == command.Token, ct)
             ?? throw PoyraException.NotFound("callback.token_unknown", "Geçersiz callback adresi.");
 
@@ -90,6 +100,9 @@ public sealed class CompleteHostedPaymentHandler(
         }
 
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        // Dürtme ve bildirim COMMIT'ten sonra: yoksa dinleyici henüz görünmeyen kaydı arardı.
         outbox.Nudge();
 
         await notifications.PublishAsync(new PoyraNotification(
