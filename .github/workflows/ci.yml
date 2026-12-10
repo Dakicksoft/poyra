@@ -1,7 +1,7 @@
 # Poyra CI — iki aşamalı.
 #
-# 1) hizli : birim + mimari/PCI bekçileri. Docker gerekmez, ~1 dakika. Kırmızıysa
-#            pahalı katman hiç koşmaz.
+# 1) hizli : tam solution restore + Release derleme (uyarılar hata) + birim ve
+#            mimari/PCI bekçileri. Docker gerekmez. Kırmızıysa pahalı katman hiç koşmaz.
 # 2) tam   : gerçek Postgres 18 (Testcontainers) + gerçek tarayıcı (Playwright) +
 #            kapsam KAPISI. Kapı bir hedef değil GERİLEME bekçisidir: testsiz kod
 #            eklenince oran düşer ve PR kırılır.
@@ -16,10 +16,12 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
-# Aynı dalda yeni itme gelirse eskisini iptal et — runner boşa çalışmasın.
+# PR'da yeni itme gelirse eskisini iptal et — runner boşa çalışmasın.
+# Kalıcı dallarda (develop, main, release/**) İPTAL YOK: arka arkaya iki merge gelince
+# ilk commit'in CI sonucu kaybolmasın; kırığı hangi commit'in getirdiği görünür kalsın.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -27,29 +29,55 @@ permissions:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
   hizli:
-    name: Hızlı katman (birim + mimari)
+    name: Hızlı katman (derleme + birim + mimari)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
+      # Önbelleği YALNIZ bu iş doldurur ve TÜM solution'ı restore eder. Anahtar birebir
+      # tuttuğunda actions/cache yeniden kaydetmez; bu iş eksik paket kümesiyle
+      # kaydetseydi tam katmanın paketleri (Testcontainers, Playwright…) hiç önbelleğe
+      # girmez, her koşuda yeniden inerdi.
       - name: NuGet önbelleği
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'dotnet-tools.json', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - name: Restore (solution + araçlar)
+        run: |
+          dotnet restore Poyra.slnx
+          dotnet tool restore
+
+      # Release + uyarılar hata: analyzer uyarısı PR'ı kırar.
+      - name: Derleme (Release, uyarılar hata)
+        run: dotnet build Poyra.slnx -c Release --no-restore -warnaserror
+
       - name: Birim + mimari testleri
-        run: ./scripts/test-hizli.sh
+        run: >-
+          ./scripts/test-hizli.sh -c Release --no-build
+          --logger trx --results-directory artifacts/test-sonuclari
+          --blame-hang-timeout 5m
+
+      - name: Test sonuçlarını sakla
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-sonuclari-hizli
+          path: artifacts/test-sonuclari/
+          retention-days: 14
+          if-no-files-found: ignore
 
   tam:
     name: Tam süit + kapsam kapısı
@@ -58,45 +86,73 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
       - name: NuGet önbelleği
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'dotnet-tools.json', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore (solution + araçlar)
+        run: |
+          dotnet restore Poyra.slnx
+          dotnet tool restore
+
+      # Kapsam BİLEREK Debug derlemede ölçülür: Release optimizasyonları satır/dal
+      # eşlemesini değiştirir ve eşikler Debug'da ölçülen değerlere göre konmuştur.
+      # Uyarı kapısı hızlı katmanda zaten Release ile koştu.
+      - name: Derleme (Debug)
+        run: dotnet build Poyra.slnx -c Debug --no-restore
 
       # E2E testleri gerçek tarayıcı sürer; Playwright tarayıcıyı kendisi indirmez.
       - name: Playwright tarayıcısı
-        run: |
-          dotnet build tests/Poyra.Tests.E2E/Poyra.Tests.E2E.csproj
-          pwsh tests/Poyra.Tests.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
+        run: pwsh tests/Poyra.Tests.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
 
       # Eşikler ÖLÇÜLEN değerin hemen altındadır (bugün: satır %80,7 · dal %54,3).
       # Bu bir hedef değil GERİLEME kapısıdır: testsiz kod eklenince oran düşer ve PR kırılır.
       # Kapsam yükseldikçe eşikler de yükseltilmelidir, yoksa kapı zamanla anlamsızlaşır.
+      # --blame-hang-timeout: takılan bir test (Testcontainers/Playwright) işin 45
+      # dakikasını yemesin; süre dolunca döküm alınıp test öldürülür.
       - name: Testler + kapsam (kapı ile)
         env:
           KAPSAM_SATIR_ESIK: '80'
           KAPSAM_DAL_ESIK: '54'
-        run: ./scripts/test-kapsam.sh
+        run: >-
+          ./scripts/test-kapsam.sh -c Debug --no-build
+          --logger trx --blame-hang-timeout 10m
 
       - name: Kapsam özetini iş özetine yaz
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           if [ -f artifacts/kapsam/SummaryGithub.md ]; then
             cat artifacts/kapsam/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Kapsam raporunu sakla
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: kapsam-raporu
           path: artifacts/kapsam/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Ham klasörde trx dosyaları ve (takılma olduysa) hang dökümleri bulunur.
+      - name: Test sonuçlarını sakla
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-sonuclari-tam
+          path: |
+            artifacts/kapsam-ham/**/*.trx
+            artifacts/kapsam-ham/**/*.dmp
+            artifacts/kapsam-ham/**/Sequence_*.xml
           retention-days: 14
           if-no-files-found: ignore

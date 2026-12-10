@@ -23,22 +23,33 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: global.json }
 
+      # Ayrı anahtar: bu iş paketlerin yalnız bir kısmını restore eder; CI ile aynı
+      # anahtarı paylaşsaydı eksik kümeyle kaydedip CI önbelleğini zehirleyebilirdi.
       - name: NuGet önbelleği
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
-          restore-keys: nuget-${{ runner.os }}-
+          key: nuget-mutasyon-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'dotnet-tools.json', 'global.json') }}
+          restore-keys: |
+            nuget-mutasyon-${{ runner.os }}-
+            nuget-${{ runner.os }}-
 
+      # Girdi ENV üzerinden geçer, run satırına ${{ }} ile gömülmez: gömülseydi
+      # girdideki `; komut` gibi metin shell'de kod olarak çalışırdı (betik enjeksiyonu).
+      # Boş girdi sorun değil: betik "${*:-…}" ile seçili projelere düşer.
       - name: Mutasyon koşusu
-        run: ./scripts/mutasyon.sh ${{ inputs.proje }}
+        env:
+          PROJECT: ${{ inputs.proje }}
+        run: ./scripts/mutasyon.sh "$PROJECT"
 
       - name: Raporu sakla
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: mutasyon-raporu
