@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Poyra.SharedKernel.Domain;
 
 namespace Poyra.Modules.Payments.Domain;
@@ -26,7 +24,4 @@ public sealed class IdempotencyRecord : ITenantOwned, IHasCreatedAt
     public bool IsCompleted => CompletedAt is not null;
 
     public bool IsStale(DateTimeOffset now) => !IsCompleted && now - CreatedAt > StaleAfter;
-
-    public static string Hash(string endpoint, string body)
-        => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{endpoint}\n{body}")));
 }

@@ -51,15 +51,16 @@ builder.Services.AddScoped<RlsConnectionInterceptor>();
 builder.Services.AddScoped<AuditSaveChangesInterceptor>(sp =>
     new AuditSaveChangesInterceptor(sp.GetRequiredService<IClock>()));
 builder.Services.AddSingleton<ICredentialProtector, AesGcmCredentialProtector>();
-
-builder.Services.AddSingleton<Poyra.SharedKernel.Notifications.INotificationPublisher>(sp =>
-    new Poyra.Persistence.Notifications.PostgresNotificationPublisher(
-        sp.GetRequiredService<IConfiguration>().GetConnectionString("Poyra")!,
-        sp.GetRequiredService<ILogger<Poyra.Persistence.Notifications.PostgresNotificationPublisher>>()));
+builder.Services.AddSingleton<IdempotencyRequestHasher>();
 
 var connectionString = builder.Configuration.GetConnectionString("Poyra");
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("ConnectionStrings:Poyra tanımlı değil.");
+
+builder.Services.AddSingleton<Poyra.SharedKernel.Notifications.INotificationPublisher>(sp =>
+    new Poyra.Persistence.Notifications.PostgresNotificationPublisher(
+        connectionString,
+        sp.GetRequiredService<ILogger<Poyra.Persistence.Notifications.PostgresNotificationPublisher>>()));
 
 builder.Services.AddModuleDbContext<TenancyDbContext>(connectionString, TenancyDbContext.MigrationsHistoryTable);
 builder.Services.AddModuleDbContext<ConnectorsDbContext>(connectionString, ConnectorsDbContext.MigrationsHistoryTable);
@@ -194,6 +195,15 @@ var app = builder.Build();
 StartupSecrets.EnsureOrThrow(app.Configuration, app.Environment,
     message => app.Logger.LogWarning("{Problems}", message), "CredentialKey", "JwtKey", "VaultKey");
 
+
+if (app.Environment.IsProduction())
+{
+    if (string.IsNullOrWhiteSpace(app.Configuration["Poyra:Smtp:Host"]))
+        app.Logger.LogWarning("Poyra:Smtp:Host tanımlı değil — e-postalar gönderilmeyecek.");
+    if (string.IsNullOrWhiteSpace(app.Configuration["Sms:Provider"]))
+        app.Logger.LogWarning("Sms:Provider tanımlı değil — SMS'ler gönderilmeyecek.");
+}
+
 if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
 {
     var migrationCs = app.Configuration.GetConnectionString("PoyraMigrations");
@@ -218,8 +228,8 @@ var demoOptions = app.Configuration.GetSection(DemoSeedOptions.Section).Get<Demo
 if (demoOptions.Enabled)
 {
     await using var demoScope = app.Services.CreateAsyncScope();
-    await DemoDataWriter.RunLockedAsync(connectionString, async () =>
-        await DemoDataSeeder.SeedAsync(
+    await DemoDataWriter.RunLockedAsync(connectionString, () =>
+        DemoDataSeeder.SeedAsync(
             demoOptions,
             ct => DemoDataWriter.TenantExistsAsync(demoScope.ServiceProvider, ct),
             ct => DemoDataWriter.WriteAsync(demoScope.ServiceProvider, demoOptions, app.Logger, ct),
@@ -287,7 +297,7 @@ using (var scope = app.Services.CreateScope())
         "field-outcome-resolve", j => j.ResolveAsync(), "*/5 * * * *");
 }
 
-app.Run();
+await app.RunAsync();
 
 namespace Poyra.Api
 {

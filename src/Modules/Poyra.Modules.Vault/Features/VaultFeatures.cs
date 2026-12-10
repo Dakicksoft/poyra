@@ -17,11 +17,21 @@ public sealed record CardTokenDto(
     string? CustomerRef, DateTimeOffset CreatedAt);
 
 public sealed record TokenizeCardRequest(
-    string CardNumber, int ExpiryMonth, int ExpiryYear, string? HolderName = null, string? CustomerRef = null);
+    string CardNumber, int ExpiryMonth, int ExpiryYear, string? HolderName = null, string? CustomerRef = null)
+{
+  
+    public override string ToString()
+        => $"TokenizeCardRequest(Card={CardNumbers.Mask(CardNumber)}, CustomerRef={CustomerRef ?? "-"})";
+}
 
 public sealed record TokenizeCardCommand(
     string CardNumber, int ExpiryMonth, int ExpiryYear, string? HolderName, string? CustomerRef)
-    : Poyra.SharedKernel.Cqrs.ICommand<CardTokenDto>;
+    : Poyra.SharedKernel.Cqrs.ICommand<CardTokenDto>
+{
+
+    public override string ToString()
+        => $"TokenizeCardCommand(Card={CardNumbers.Mask(CardNumber)}, CustomerRef={CustomerRef ?? "-"})";
+}
 
 public sealed class TokenizeCardValidator : AbstractValidator<TokenizeCardCommand>
 {

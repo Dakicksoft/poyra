@@ -1,4 +1,13 @@
 <Solution>
+  <Folder Name="/build/">
+    <File Path=".editorconfig" />
+    <File Path="coverlet.runsettings" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="dotnet-tools.json" />
+    <File Path="global.json" />
+    <File Path="tests/Directory.Build.props" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Poyra.AppHost/Poyra.AppHost.csproj" />
     <Project Path="src/Poyra.Api/Poyra.Api.csproj" />
@@ -30,13 +39,15 @@
     <Project Path="src/Connectors/Poyra.Connectors.Posnet/Poyra.Connectors.Posnet.csproj" />
     <Project Path="src/Connectors/Poyra.Connectors.Stripe/Poyra.Connectors.Stripe.csproj" />
   </Folder>
+  <Folder Name="/src/Field/">
+    <Project Path="src/Poyra.Field.Core/Poyra.Field.Core.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/Poyra.Modules.Compliance/Poyra.Modules.Compliance.csproj" />
     <Project Path="src/Modules/Poyra.Modules.Connectors/Poyra.Modules.Connectors.csproj" />
     <Project Path="src/Modules/Poyra.Modules.Customers/Poyra.Modules.Customers.csproj" />
     <Project Path="src/Modules/Poyra.Modules.Field/Poyra.Modules.Field.csproj" />
     <Project Path="src/Modules/Poyra.Modules.Ledger/Poyra.Modules.Ledger.csproj" />
-    <Project Path="src/Poyra.Field.Core/Poyra.Field.Core.csproj" />
     <Project Path="src/Modules/Poyra.Modules.Disputes/Poyra.Modules.Disputes.csproj" />
     <Project Path="src/Modules/Poyra.Modules.Installments/Poyra.Modules.Installments.csproj" />
     <Project Path="src/Modules/Poyra.Modules.PaymentLinks/Poyra.Modules.PaymentLinks.csproj" />

@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Poyra.Modules.Tenancy.Contracts;
 using Poyra.Modules.Tenancy.Domain;
@@ -26,7 +27,9 @@ public sealed class TenancyModule
             {
                 var configuration = sp.GetRequiredService<IConfiguration>();
                 return string.IsNullOrWhiteSpace(configuration["Poyra:Smtp:Host"])
-                    ? new LoggingEmailTransport(sp.GetRequiredService<ILogger<LoggingEmailTransport>>())
+                    ? new LoggingEmailTransport(
+                        sp.GetRequiredService<ILogger<LoggingEmailTransport>>(),
+                        sp.GetRequiredService<IHostEnvironment>())
                     : new SmtpEmailTransport(configuration);
             })
             .AddScoped<ISmsQueue, SmsQueue>()
@@ -40,7 +43,9 @@ public sealed class TenancyModule
                         sp.GetRequiredService<IHttpClientFactory>(), configuration),
                     "iletimerkezi" => new IletiMerkeziSmsTransport(
                         sp.GetRequiredService<IHttpClientFactory>(), configuration),
-                    _ => new LoggingSmsTransport(sp.GetRequiredService<ILogger<LoggingSmsTransport>>()),
+                    _ => new LoggingSmsTransport(
+                        sp.GetRequiredService<ILogger<LoggingSmsTransport>>(),
+                        sp.GetRequiredService<IHostEnvironment>()),
                 };
             });
 }

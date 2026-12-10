@@ -51,11 +51,13 @@ public sealed class LidioTests : IAsyncLifetime
     // ---- Biçimler --------------------------------------------------------------
 
     [Theory]
-    [InlineData(14_990, 149.90)]
-    [InlineData(3456, 34.56)]
-    [InlineData(100, 1.00)]
-    public void Amount_is_sent_as_decimal_not_minor_units(long minor, double expected)
-        => LidioMessages.Amount(minor).ShouldBe((decimal)expected);
+    // Beklenen değer metin olarak verilir: .NET 11'de double→decimal dönüşümü tam ikili değeri
+    // korur (149.90 → 149.900000000000005684…), bu yüzden double ara adımı kullanılmaz.
+    [InlineData(14_990, "149.90")]
+    [InlineData(3456, "34.56")]
+    [InlineData(100, "1.00")]
+    public void Amount_is_sent_as_decimal_not_minor_units(long minor, string expected)
+        => LidioMessages.Amount(minor).ShouldBe(decimal.Parse(expected, CultureInfo.InvariantCulture));
 
     [Fact]
     public void Server_key_uses_MxS2S_prefix()

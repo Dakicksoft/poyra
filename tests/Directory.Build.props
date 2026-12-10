@@ -4,10 +4,6 @@
        otomatik bulur, bu dosya eklendiği an kökteki devre dışı kalırdı. -->
   <Import Project="$(MSBuildThisFileDirectory)../Directory.Build.props" />
 
-  <PropertyGroup>
-    <IsPackable>false</IsPackable>
-  </PropertyGroup>
-
   <ItemGroup>
     <!-- Kapsam toplayıcı her test projesinde olmalı; koşum için ./scripts/test-kapsam.sh -->
     <PackageReference Include="coverlet.collector" PrivateAssets="all" />

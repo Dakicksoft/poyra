@@ -18,12 +18,12 @@ public sealed class PlatformKeyDashboardFilter(string? adminKey, bool allowAll) 
         var http = context.GetHttpContext();
         var expectedCookie = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(adminKey)));
 
-        if (http.Request.Cookies[CookieName] == expectedCookie)
+        if (http.Request.Cookies[CookieName] is { } cookie
+            && SecretComparer.FixedTimeEquals(cookie, expectedCookie))
             return true;
 
         var provided = http.Request.Query["key"].ToString();
-        if (provided.Length > 0 && CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(provided), Encoding.UTF8.GetBytes(adminKey)))
+        if (provided.Length > 0 && SecretComparer.FixedTimeEquals(provided, adminKey))
         {
             http.Response.Cookies.Append(CookieName, expectedCookie, new CookieOptions
             {

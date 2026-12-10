@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -50,13 +51,15 @@ public sealed class CraftgateTests : IAsyncLifetime
     // ---- Tutar ve imza ---------------------------------------------------------
 
     [Theory]
-    [InlineData(14_990, 149.90)]
-    [InlineData(3456, 34.56)]
-    [InlineData(100, 1.00)]
-    public void Tutar_kurusa_degil_ONDALIGA_cevrilmeli(long minor, double beklenen)
+    // Beklenen değer metin olarak verilir: .NET 11'de double→decimal dönüşümü tam ikili değeri
+    // korur (149.90 → 149.900000000000005684…), bu yüzden double ara adımı kullanılmaz.
+    [InlineData(14_990, "149.90")]
+    [InlineData(3456, "34.56")]
+    [InlineData(100, "1.00")]
+    public void Tutar_kurusa_degil_ONDALIGA_cevrilmeli(long minor, string beklenen)
     {
         // Craftgate tutarı JSON SAYISI ister; kuruş göndermek 100 kat tahsilat demek.
-        CraftgateMessages.Price(minor).ShouldBe((decimal)beklenen);
+        CraftgateMessages.Price(minor).ShouldBe(decimal.Parse(beklenen, CultureInfo.InvariantCulture));
     }
 
     [Fact]

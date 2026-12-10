@@ -59,6 +59,9 @@ public sealed class AuditMiddleware(RequestDelegate next)
             : $"{title}: YETKİSİZ deneme ({context.Request.Method} {context.Request.Path})";
 
         var audit = context.RequestServices.GetRequiredService<IAuditTrail>();
+        // RequestAborted BİLEREK verilmez: işlem bu noktada gerçekleşmiştir. İstemci yanıtı
+        // aldıktan sonra bağlantıyı kapatırsa kayıt iptal olur ve iz kaybolurdu (yazıcı
+        // hatayı yutar). Denetim kaydı istemcinin bağlantısına bağlı olamaz.
         await audit.RecordAsync(new AuditEvent(
             Actor(user),
             action,
@@ -71,7 +74,7 @@ public sealed class AuditMiddleware(RequestDelegate next)
                 ["path"] = context.Request.Path.ToString(),
                 ["status"] = status.ToString(),
             },
-            context.Connection.RemoteIpAddress?.ToString()), context.RequestAborted);
+            context.Connection.RemoteIpAddress?.ToString()), CancellationToken.None);
     }
 
 

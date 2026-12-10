@@ -50,6 +50,14 @@ public sealed class CreateRefundHandler(PaymentsDbContext db, IConnectorGateway 
 {
     public async Task<RefundResponse> Handle(CreateRefundCommand command, CancellationToken ct)
     {
+        // Kalan tutar kontrolü ödeme satırının kilidi altında yapılır. Kilit olmadan iki
+        // eşzamanlı kısmi iade (100'lük çekime 60 + 60) aynı toplamı okur ve ikisi de geçerdi.
+        // Kilit yalnız Pending iade yazılana kadar tutulur: Pending iade toplama zaten
+        // dahil olduğundan banka çağrısının kilit altında beklemesine gerek yoktur.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM payment_intents WHERE public_id = {command.PaymentId} FOR UPDATE", ct);
+
         var intent = await db.PaymentIntents.SingleOrDefaultAsync(p => p.PublicId == command.PaymentId, ct)
             ?? throw PoyraException.NotFound("payment.not_found", "Ödeme bulunamadı.");
 
@@ -75,6 +83,7 @@ public sealed class CreateRefundHandler(PaymentsDbContext db, IConnectorGateway 
         db.PaymentEvents.Add(PaymentEvent.For(intent, "refund.created", "api",
             new { amount_minor = amount }));
         await db.SaveChangesAsync(ct); // ref_… üretilsin; banka çağrısı öncesi iz kalsın
+        await transaction.CommitAsync(ct);
 
         var resolved = await gateway.ResolveAsync(attempt.ConnectorAccountId, ct);
         var result = await resolved.Connector.RefundAsync(

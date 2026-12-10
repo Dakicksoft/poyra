@@ -28,7 +28,15 @@ public sealed record ConfirmDirectRequest(
     string? CardToken = null,
     string? Program = null,
     Guid? ConnectorAccountId = null,
-    bool UseThreeDs = false);
+    bool UseThreeDs = false)
+{
+
+    public override string ToString()
+        => $"ConfirmDirectRequest(Card={MaskOrNone(CardNumber)}, CardToken={CardToken ?? "-"}, UseThreeDs={UseThreeDs})";
+
+    internal static string MaskOrNone(string? pan)
+        => pan is null ? "-" : Poyra.Connectors.Abstractions.CardNumbers.Mask(pan);
+}
 
 public sealed record ConfirmDirectPaymentCommand(
     string PaymentPublicId,
@@ -41,7 +49,13 @@ public sealed record ConfirmDirectPaymentCommand(
     string? Program,
     Guid? ForceConnectorAccountId,
     bool UseThreeDs = false)
-    : Poyra.SharedKernel.Cqrs.ICommand<PaymentResponse>;
+    : Poyra.SharedKernel.Cqrs.ICommand<PaymentResponse>
+{
+
+    public override string ToString()
+        => $"ConfirmDirectPaymentCommand(Payment={PaymentPublicId}, "
+           + $"Card={ConfirmDirectRequest.MaskOrNone(CardNumber)}, CardToken={CardToken ?? "-"}, UseThreeDs={UseThreeDs})";
+}
 
 public sealed class ConfirmDirectValidator : AbstractValidator<ConfirmDirectPaymentCommand>
 {

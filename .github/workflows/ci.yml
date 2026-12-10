@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: NuGet önbelleği
         uses: actions/cache@v4
@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: NuGet önbelleği
         uses: actions/cache@v4
@@ -74,7 +74,7 @@ jobs:
       - name: Playwright tarayıcısı
         run: |
           dotnet build tests/Poyra.Tests.E2E/Poyra.Tests.E2E.csproj
-          pwsh tests/Poyra.Tests.E2E/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+          pwsh tests/Poyra.Tests.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
 
       # Eşikler ÖLÇÜLEN değerin hemen altındadır (bugün: satır %80,7 · dal %54,3).
       # Bu bir hedef değil GERİLEME kapısıdır: testsiz kod eklenince oran düşer ve PR kırılır.
