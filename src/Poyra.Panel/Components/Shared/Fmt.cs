@@ -20,6 +20,74 @@ public static class Fmt
 
     public static string DateOnly(DateOnly value) => value.ToString("dd.MM.yyyy", Tr);
 
+    /// <summary>Listelerde okunur tarih: "Bugün 14:32", "Dün 09:10", "8 Ara 14:20".
+    /// Tam tarih title'da durur (Date ile).</summary>
+    public static string When(DateTimeOffset value, DateTimeOffset? now = null)
+    {
+        var local = value.ToOffset(TimeSpan.FromHours(3));
+        var today = (now ?? DateTimeOffset.UtcNow).ToOffset(TimeSpan.FromHours(3)).Date;
+        var time = local.ToString("HH:mm", Tr);
+        if (local.Date == today) return $"Bugün {time}";
+        if (local.Date == today.AddDays(-1)) return $"Dün {time}";
+        return local.Year == today.Year
+            ? local.ToString("d MMM HH:mm", Tr)
+            : local.ToString("d MMM yyyy", Tr);
+    }
+
+    /// <summary>Kartın son dört hanesi: "•••• 1043". Maske yoksa boş.</summary>
+    public static string CardLast4(string? maskedPan)
+        => maskedPan is { Length: >= 4 } ? $"•••• {maskedPan[^4..]}" : "";
+
+    /// <summary>Konnektör anahtarının okunur adı (listelerde "nestpay" yerine "NestPay").</summary>
+    public static string ConnectorName(string? key) => key switch
+    {
+        null or "" => "—",
+        "adyen" => "Adyen",
+        "ahlpay" => "AHL Pay",
+        "ccpayment" => "CCPayment",
+        "craftgate" => "Craftgate",
+        "gvp" => "Garanti VPOS",
+        "intervpos" => "InterVPOS",
+        "iyzico" => "iyzico",
+        "kuveytturk" => "Kuveyt Türk",
+        "lidio" => "Lidio",
+        "moka" => "Moka",
+        "nestpay" => "NestPay",
+        "parampos" => "ParamPOS",
+        "payflex" => "Payflex",
+        "payfor" => "PayFor",
+        "paynkolay" => "Pay N Kolay",
+        "payten" => "Payten",
+        "paytr" => "PayTR",
+        "posnet" => "POSNET",
+        "stripe" => "Stripe",
+        "tami" => "Tami",
+        "vakifkatilim" => "Vakıf Katılım",
+        _ => key,
+    };
+
+    /// <summary>Rolün Türkçe adı (veritabanı değeri İngilizce kalır).</summary>
+    public static string RoleName(string role) => role switch
+    {
+        "owner" => "Sahip",
+        "admin" => "Yönetici",
+        "finance" => "Finans",
+        "operations" => "Operasyon",
+        "developer" => "Geliştirici",
+        "auditor" => "Denetçi",
+        _ => role,
+    };
+
+    /// <summary>Ad ya da e-postadan iki harflik baş harf (avatar için).</summary>
+    public static string Initials(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "?";
+        var name = text.Split('@')[0];
+        var parts = name.Split([' ', '.', '_', '-'], StringSplitOptions.RemoveEmptyEntries);
+        var letters = parts.Length >= 2 ? $"{parts[0][0]}{parts[1][0]}" : name[..Math.Min(2, name.Length)];
+        return letters.ToUpper(Tr);
+    }
+
     public static string ShortId(string? id, int length = 14)
         => id is null ? "—" : id.Length <= length ? id : id[..length] + "…";
 
@@ -30,11 +98,11 @@ public static class Fmt
     public static string PaymentStatus(PaymentStatus status) => status switch
     {
         Poyra.Modules.Payments.Domain.PaymentStatus.Created => "Oluşturuldu",
-        Poyra.Modules.Payments.Domain.PaymentStatus.RequiresAction => "3D Bekliyor",
+        Poyra.Modules.Payments.Domain.PaymentStatus.RequiresAction => "3D bekleniyor",
         Poyra.Modules.Payments.Domain.PaymentStatus.Processing => "İşleniyor",
         Poyra.Modules.Payments.Domain.PaymentStatus.Succeeded => "Başarılı",
         Poyra.Modules.Payments.Domain.PaymentStatus.Failed => "Başarısız",
-        Poyra.Modules.Payments.Domain.PaymentStatus.Cancelled => "İptal",
+        Poyra.Modules.Payments.Domain.PaymentStatus.Cancelled => "İptal edildi",
         Poyra.Modules.Payments.Domain.PaymentStatus.Expired => "Süresi doldu",
         _ => status.ToString(),
     };
@@ -65,18 +133,18 @@ public static class Fmt
     {
         null or "" => "",
         "poyra.card_declined" => "Kart reddedildi",
-        "poyra.insufficient_funds" => "Limit yetersiz",
+        "poyra.insufficient_funds" => "Yetersiz bakiye veya limit",
         "poyra.expired_card" => "Kartın süresi dolmuş",
         "poyra.invalid_card" => "Geçersiz kart",
         "poyra.invalid_amount" => "Geçersiz tutar",
-        "poyra.transaction_not_permitted" => "İşleme izin verilmedi",
+        "poyra.transaction_not_permitted" => "Kart bu işleme kapalı",
         "poyra.limit_exceeded" => "Limit aşıldı",
         "poyra.three_ds_failed" => "3D doğrulama başarısız",
-        "poyra.three_ds_timeout" => "3D doğrulama zaman aşımı",
+        "poyra.three_ds_timeout" => "3D doğrulama süresi doldu",
         "poyra.callback_signature_invalid" => "Banka dönüş imzası geçersiz",
-        "poyra.issuer_unavailable" => "Banka erişilemiyor",
-        "poyra.connector_unavailable" => "POS erişilemiyor",
-        "poyra.void_window_closed" => "Gün sonu kapandı (iade gerekir)",
+        "poyra.issuer_unavailable" => "Kartın bankası yanıt vermiyor",
+        "poyra.connector_unavailable" => "POS yanıt vermiyor",
+        "poyra.void_window_closed" => "Gün sonu alındı, iade gerekir",
         "poyra.processing_error" => "İşlem hatası",
         _ => unifiedCode,
     };
@@ -86,7 +154,7 @@ public static class Fmt
             ? PaymentStatus(parsed)
             : status switch
             {
-                "requires_action" => "3D Bekliyor",
+                "requires_action" => "3D bekleniyor",
                 _ => status,
             };
 

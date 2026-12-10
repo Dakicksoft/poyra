@@ -21,7 +21,7 @@ public sealed class InteraktifAdalarTests(PoyraAppFixture uygulama, ITestOutputH
         await GirisYapAsync(eposta, isyeri.Slug);
 
         await Sayfa.GotoAsync($"{Uygulama.PanelAdres}/rota");
-        await Assertions.Expect(Sayfa.GetByText("Aktif kural yok")).ToBeVisibleAsync();
+        await Assertions.Expect(Sayfa.GetByText("Yayında kural yok")).ToBeVisibleAsync();
 
         // Kip değiştirme sunucuda koşan bir @onclick'tir: JSON alanı geldiyse devre canlıdır.
         await Sayfa.GetByRole(AriaRole.Button, new() { Name = "JSON" }).ClickAsync();
@@ -34,12 +34,12 @@ public sealed class InteraktifAdalarTests(PoyraAppFixture uygulama, ITestOutputH
         // İlk tık YAYINLAMAZ, yalnız onay bloğunu açar — iki aşamalı yayın deseni.
         await Sayfa.GetByRole(AriaRole.Button, new() { Name = "Yayına al" }).ClickAsync();
         await Assertions.Expect(Sayfa.GetByText("Simüle etmeden yayınlıyorsunuz")).ToBeVisibleAsync();
-        await Assertions.Expect(Sayfa.GetByText("Aktif kural yok")).ToBeVisibleAsync();
+        await Assertions.Expect(Sayfa.GetByText("Yayında kural yok")).ToBeVisibleAsync();
 
         await Sayfa.GetByRole(AriaRole.Button, new() { Name = "Onayla ve yayına al" }).ClickAsync();
 
-        await Assertions.Expect(Sayfa.GetByText("Aktif kural yok")).ToBeHiddenAsync();
-        await Assertions.Expect(Sayfa.Locator(".reason")).ToContainTextAsync("E2E en ucuz");
+        await Assertions.Expect(Sayfa.GetByText("Yayında kural yok")).ToBeHiddenAsync();
+        await Assertions.Expect(Sayfa.Locator(".active-rule")).ToContainTextAsync("E2E en ucuz");
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class InteraktifAdalarTests(PoyraAppFixture uygulama, ITestOutputH
         await GirisYapAsync(eposta, isyeri.Slug);
 
         await Sayfa.GotoAsync($"{Uygulama.PanelAdres}/rota");
-        await Assertions.Expect(Sayfa.GetByText("Aktif kural yok")).ToBeVisibleAsync();
+        await Assertions.Expect(Sayfa.GetByText("Yayında kural yok")).ToBeVisibleAsync();
 
         // Önce devrenin kurulduğunu KANITLA: statik SSR select'i zaten basar, ama hidrasyon
         // bitmeden seçim yapmak olayı boşluğa gönderir (sunucu hiç haberdar olmaz) ve test

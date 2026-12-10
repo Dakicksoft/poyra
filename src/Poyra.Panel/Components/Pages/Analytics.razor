@@ -9,8 +9,8 @@
 
 <h1>Analiz</h1>
 <p class="lead">
-    Son @(_overview?.Days ?? Gun) günün özeti. Başarı oranı <strong>deneme</strong> bazında
-    ölçülür — ödeme bazında ölçmek failover'ı gizler ve bozuk POS'u iyi gösterir.
+    Son @(_overview?.Days ?? Gun) günün özeti. Onay oranı <strong>POS denemesi</strong> bazında
+    ölçülür; ödeme bazında ölçmek yedek POS'a geçişleri gizler ve sorunlu POS'u iyi gösterir.
 </p>
 
 <form method="get" class="filters">
@@ -30,12 +30,12 @@
 {
     <div class="tiles">
         <div class="tile">
-            <span class="label">Tahsilat (GMV)</span>
+            <span class="label">İşlem hacmi</span>
             <span class="value">@Fmt.Money(o.GmvMinor, "TRY")</span>
             <span class="sub">@o.Succeeded başarılı işlem</span>
         </div>
         <div class="tile @(o.SuccessRate < 0.8 && o.Attempts >= AnalyticsOverviewHandler.MinimumSample ? "warn" : "")">
-            <span class="label">Başarı oranı</span>
+            <span class="label">Onay oranı</span>
             <span class="value">@Fmt.Percent(o.SuccessRate)</span>
             <span class="sub">@o.Attempts denemede</span>
         </div>
@@ -67,7 +67,7 @@
                         @Fmt.Money(cost.DeltaMinor, "TRY")
                     </span>
                     <span class="sub @(cost.DeltaMinor > 0 ? "err-text" : "")">
-                        @(cost.DeltaMinor > 0 ? "fazla kesim — itiraz edilebilir"
+                        @(cost.DeltaMinor > 0 ? "Fazla kesinti, bankaya itiraz edilebilir"
                             : cost.DeltaMinor < 0 ? "eksik kesim" : "fark yok")
                     </span>
                 </div>
@@ -77,7 +77,7 @@
                 <div class="tile warn">
                     <span class="label">Denetlenemeyen</span>
                     <span class="value">@cost.UnauditedCount</span>
-                    <span class="sub">anlaşma tanımsız — "fark yok" DEĞİL</span>
+                    <span class="sub">Anlaşma oranı girilmemiş; fark hesaplanamadı</span>
                 </div>
             }
         </div>
@@ -102,7 +102,7 @@
         <span class="hint">tepe: @Fmt.Money(peakDay.GmvMinor, "TRY") · @Fmt.DateOnly(peakDay.Day)</span>
     </div>
     <div class="spark" role="img"
-         aria-label="Günlük tahsilat grafiği — @o.Days günde @Fmt.Money(o.GmvMinor, "TRY"), tepe @Fmt.DateOnly(peakDay.Day)">
+         aria-label="Günlük tahsilat grafiği: @o.Days günde @Fmt.Money(o.GmvMinor, "TRY"), tepe @Fmt.DateOnly(peakDay.Day)">
         @foreach (var day in o.ByDay)
         {
             <span class="bar" style="height: @(Math.Max(2, day.GmvMinor * 100 / peak))%"
@@ -158,7 +158,7 @@
 
     <h2>Kart programı</h2>
     <p class="hint">
-        Hangi kampanya hacim getiriyor? Program, kartın BIN'inden türetilir — kart verisi değildir.
+        Hangi kampanya hacim getiriyor? Program, kartın ilk hanelerinden (BIN) çıkarılır; kart verisi saklanmaz.
     </p>
     <BreakdownTable Rows="o.ByCardProgram" FirstColumn="Program" />
 
@@ -205,11 +205,11 @@
         <span class="hint">en yoğun: @busiestHour.Hour:00 · @busiestHour.Attempts deneme</span>
     </div>
     <div class="spark hours" role="img"
-         aria-label="Saatlik işlem grafiği — en yoğun saat @busiestHour.Hour:00, @busiestHour.Attempts deneme">
+         aria-label="Saatlik işlem grafiği: en yoğun saat @busiestHour.Hour:00, @busiestHour.Attempts deneme">
         @foreach (var hour in o.ByHour)
         {
             <span class="bar" style="height: @(hour.Attempts == 0 ? 2 : Math.Max(4, hour.Attempts * 100 / busiest))%"
-                  title="@hour.Hour:00 — @hour.Attempts deneme, @hour.Succeeded başarılı"></span>
+                  title="@hour.Hour:00 · @hour.Attempts deneme, @hour.Succeeded onaylı"></span>
         }
     </div>
     <div class="hint" style="display: flex; justify-content: space-between;">

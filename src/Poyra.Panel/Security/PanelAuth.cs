@@ -72,7 +72,10 @@ public static class PanelAuthEndpoints
         {
             try
             {
-                var tokens = await dispatcher.Send(new LoginCommand(email, password, tenantSlug));
+                // Boş bırakılan "işyeri kodu" alanı forma "" olarak gelir; null'a çevrilmezse
+                // tek üyeliği olan kullanıcı bile "bu işyerinde üyelik yok" hatası alır.
+                var slug = Poyra.SharedKernel.Domain.TurkishText.FoldOrNull(tenantSlug);
+                var tokens = await dispatcher.Send(new LoginCommand(email, password, slug));
                 var normalizedEmail = TurkishText.NormalizeEmail(email);
 
                 var target = returnUrl is { Length: > 0 } && Uri.IsWellFormedUriString(returnUrl, UriKind.Relative)

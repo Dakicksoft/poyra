@@ -33,8 +33,8 @@ else
     @if (customer.Erased)
     {
         <div class="alert warn" role="status">
-            <strong>KVKK silme talebi uygulandı</strong> (@Fmt.Date(customer.ErasedAt!.Value)) —
-            kişisel veri silindi. Mali kayıtlar saklama yükümlülüğü gereği (VUK 5 yıl,
+            <strong>KVKK silme talebi uygulandı</strong> (@Fmt.Date(customer.ErasedAt!.Value)).
+            Kişisel veri silindi. Mali kayıtlar saklama yükümlülüğü gereği (VUK 5 yıl,
             TTK 10 yıl) duruyor ve aşağıda görünüyor.
         </div>
     }
@@ -271,22 +271,22 @@ else
 
         <h2>KVKK silme talebi</h2>
         <p class="hint">
-            Kişisel veri (ad, e-posta, telefon, not) silinir; <strong>mali kayıt kalır</strong> —
-            silme hakkı, VUK/TTK saklama yükümlülüğünü ortadan kaldırmaz. Açık ödeme
+            Kişisel veri (ad, e-posta, telefon, not) silinir; <strong>mali kayıt kalır</strong>.
+            Silme hakkı, VUK ve TTK saklama yükümlülüğünü ortadan kaldırmaz. Açık ödeme
             talimatları da iptal edilir ve işlem <strong>geri alınamaz</strong>.
         </p>
         <p>
             Silinecek: <strong>@(erasable.Count > 0
                 ? string.Join(", ", erasable)
-                : "dolu kişisel alan yok")</strong> —
-            iptal edilecek açık talimat: <strong>@activeMandates</strong>.
+                : "dolu kişisel alan yok")</strong>.
+            İptal edilecek açık talimat: <strong>@activeMandates</strong>.
         </p>
         <form method="post" action="/musteriler/@CustomerRef/kvkk-sil" class="filters">
             <AntiforgeryToken />
             <label class="check">
                 <input type="checkbox" name="onay" value="1" required />
-                Kişisel veri silinecek, @activeMandates açık talimat iptal edilecek —
-                geri alınamaz, anladım
+                Kişisel verinin silineceğini, @activeMandates açık talimatın iptal edileceğini ve
+                bunun geri alınamayacağını anladım
             </label>
             <label>
                 Yazılı onay

@@ -384,7 +384,7 @@ public sealed class AnalyticsTests : IDisposable
         var page = await panel.GetStringAsync("/analiz?gun=7");
 
         page.ShouldContain("1.250,00");           // GMV, TR biçimi
-        page.ShouldContain("Başarı oranı");
+        page.ShouldContain("Onay oranı");
         page.ShouldContain("%50");                // 2 denemede 1 başarı
         page.ShouldContain("Banka onaylamadı");   // başarısızlık nedeni Türkçe
         page.ShouldContain("Panel POS");          // POS kırılımı

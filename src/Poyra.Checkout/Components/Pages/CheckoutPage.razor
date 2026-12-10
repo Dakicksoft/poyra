@@ -11,7 +11,7 @@
     <div class="card center failure">
         <div class="mark err" aria-hidden="true">!</div>
         <h1>Bağlantı bulunamadı</h1>
-        <p class="hint">Bu ödeme bağlantısı geçersiz olabilir. Lütfen bağlantıyı gönderenle iletişime geçin.</p>
+        <p class="hint">Bağlantı yanlış kopyalanmış ya da kaldırılmış olabilir. Ödeme linkini size gönderen işyeriyle iletişime geçin.</p>
     </div>
 }
 else if (_link.UnavailableReason is { } reason)
@@ -61,13 +61,13 @@ else
         {
             <form id="taksit-formu" method="post" action="/l/@Slug/taksit" class="bin-form">
                 <label>
-                    Taksit seçenekleri için kartınızın ilk 6 hanesi
+                    Kartınızın ilk 6 hanesi
                     <input type="text" name="bin" inputmode="numeric" pattern="[0-9]{6}"
                            maxlength="6" required autocomplete="off"
                            title="Kartınızın yalnız ilk 6 hanesi"
                            value="@Bin" placeholder="540061" />
                 </label>
-                <p class="hint">Kart numaranızın tamamını girmeyin — taksitler için ilk 6 hane yeterli.</p>
+                <p class="hint">Kart numaranızın tamamını burada girmeyin. Taksitleri görmek için ilk 6 hane yeterli.</p>
                 @if (_link.AmountMinor is null)
                 {
                     <noscript>
@@ -83,7 +83,7 @@ else
                 </button>
                 @if (_quoteAttempted && _options.Count == 0)
                 {
-                    <p class="hint">Bu kart için taksit seçeneği bulunamadı — ödemeye tek çekim olarak devam edebilirsiniz.</p>
+                    <p class="hint">Bu kart için taksit seçeneği yok. Tek çekim olarak ödeyebilirsiniz.</p>
                 }
             </form>
         }

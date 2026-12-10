@@ -6,9 +6,9 @@
 @inject IDispatcher Dispatcher
 @inject PanelPrincipalBinder Session
 
-<PageTitle>Uyum ve denetim — Poyra</PageTitle>
+<PageTitle>Denetim kayıtları — Poyra</PageTitle>
 
-<h1>Uyum ve denetim</h1>
+<h1>Denetim kayıtları</h1>
 <p class="lead">
     Denetim defteri <strong>değiştirilemez</strong>: veritabanı düzeyinde
     <span class="mono">UPDATE</span> ve <span class="mono">DELETE</span> yetkisi yoktur.
@@ -51,7 +51,7 @@
 <p class="hint">
     Bu defter <strong>iç incelemenin</strong> kaydıdır. MASAK'a fiili şüpheli işlem
     bildirimi (ŞİB) <strong>lisanslı ödeme kuruluşunun</strong> yükümlülüğüdür ve
-    Poyra üzerinden yapılmaz — burada karar ve gerekçe belgelenir.
+    Poyra üzerinden yapılmaz. Burada karar ve gerekçe belgelenir.
 </p>
 
 @if (_reports.Count == 0)
@@ -106,7 +106,7 @@ else
                                     <AntiforgeryToken />
                                     <textarea name="resolution" required rows="2" maxlength="4000"
                                               aria-label="Karar gerekçesi"
-                                              placeholder="Karar gerekçesi — örn. 'İnceleme sonucu bildirime gerek görülmedi.' ya da 'Bildirime karar verildi: …'"></textarea>
+                                              placeholder="Karar gerekçesi, örn. 'İnceleme sonucu bildirime gerek görülmedi.' ya da 'Bildirime karar verildi: …'"></textarea>
                                     <label class="check">
                                         <input type="checkbox" name="onay" value="1" required />
                                         Kararın ve gerekçenin deftere kalıcı işleneceğini anladım
@@ -177,8 +177,8 @@ else
 {
     <div class="empty-state">
         <p class="es-title">Bu filtreyle denetim kaydı bulunamadı</p>
-        <p class="es-hint">Tarih aralığını genişletin ya da aktör/kaynak filtresini temizleyin —
-            panel ve API üzerindeki her yönetim eylemi buraya işlenir.</p>
+        <p class="es-hint">Tarih aralığını genişletin ya da kişi ve kaynak süzgecini temizleyin.
+            Panel ve API üzerindeki her yönetim işlemi buraya kaydedilir.</p>
     </div>
 }
 else
@@ -223,8 +223,8 @@ else
     @if (_audit.Count >= AuditLimit)
     {
         <div class="alert warn" role="status">
-            Liste @AuditLimit kayıtta kesildi — daha eski kayıtlar için tarih filtresiyle daraltın
-            ya da CSV dışa aktarımı kullanın.
+            Liste @AuditLimit kayıtla sınırlandı. Daha eski kayıtlar için tarih aralığını daraltın
+            ya da CSV olarak indirin.
         </div>
     }
 }

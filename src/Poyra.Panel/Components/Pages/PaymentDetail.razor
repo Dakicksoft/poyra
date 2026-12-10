@@ -10,7 +10,7 @@
 @inject PanelPrincipalBinder Session
 @inject NavigationManager Navigation
 
-<PageTitle>@PaymentId — Poyra</PageTitle>
+<PageTitle>Ödeme @Fmt.ShortId(PaymentId) — Poyra</PageTitle>
 
 <p class="crumb"><a href="/odemeler">Ödemeler</a> / <span class="mono">@Fmt.ShortId(PaymentId)</span></p>
 
@@ -26,7 +26,66 @@
 }
 else
 {
-    <h1 class="mono" title="@_timeline.PaymentId">@_timeline.PaymentId</h1>
+    var lastAttempt = _timeline.Attempts.LastOrDefault();
+
+    <div class="detail-head">
+        <div>
+            <h1>@(_timeline.Description is { Length: > 0 } d ? d : "Ödeme")</h1>
+            <div class="amount">@Fmt.Money(lastAttempt?.AmountMinor ?? _timeline.AmountMinor, _timeline.Currency)</div>
+            <div class="meta">
+                <span class="badge @Fmt.StatusClass(_timeline.Status)">@Fmt.PaymentStatus(_timeline.Status)</span>
+                @if (Fmt.CardLast4(lastAttempt?.MaskedPan) is { Length: > 0 } last4)
+                {
+                    <span title="@lastAttempt!.MaskedPan">@last4</span>
+                }
+                <span>@(_timeline.Installments > 1 ? $"{_timeline.Installments} taksit" : "Tek çekim")</span>
+                <span>@Fmt.Date(_timeline.CreatedAt)</span>
+                <span class="mono" title="Ödeme no">@_timeline.PaymentId</span>
+            </div>
+        </div>
+
+        @if (_timeline.Status == "succeeded" && Session.HasRank(TenantRole.Operations))
+        {
+            <div class="detail-actions">
+                <div class="actions">
+                    <details>
+                        <summary class="ghost" role="button">İade et</summary>
+                        <div class="action-panel">
+                            <p>Para kartın bağlı olduğu hesaba döner. Bankaya göre 1–10 iş günü sürebilir.</p>
+                            <form method="post" action="/odemeler/@_timeline.PaymentId/iade">
+                                <AntiforgeryToken />
+                                <label>
+                                    İade tutarı (₺)
+                                    <input type="text" name="amount" inputmode="decimal" autocomplete="off"
+                                           pattern="[0-9.,]+" placeholder="Boş bırakırsanız tamamı" />
+                                </label>
+                                <label class="check">
+                                    <input type="checkbox" name="onay" value="1" required />
+                                    Paranın karta iade edileceğini anladım
+                                </label>
+                                <button type="submit" class="primary">İade et</button>
+                            </form>
+                        </div>
+                    </details>
+                    <details>
+                        <summary class="ghost" role="button">İşlemi iptal et</summary>
+                        <div class="action-panel">
+                            <p>Gün sonu alınmadan yapılan iptalde komisyon kesilmez ve tutar karta hiç yansımaz.
+                               Gün sonundan sonra iade kullanın.</p>
+                            <form method="post" action="/odemeler/@_timeline.PaymentId/iptal">
+                                <AntiforgeryToken />
+                                <label class="check">
+                                    <input type="checkbox" name="onay" value="1" required />
+                                    İptalin geri alınamayacağını anladım
+                                </label>
+                                <button type="submit" class="danger-btn">İşlemi iptal et</button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        }
+    </div>
 
     @if (PanelFlash.Reveal(Sonuc) is { } sonucMesaj)
     {
@@ -37,53 +96,23 @@ else
         <div class="alert err" role="alert">@hataMesaj</div>
     }
 
-    @if (_timeline.Status == "succeeded" && Session.HasRank(TenantRole.Operations))
-    {
-        <div class="actions">
-            <form method="post" action="/odemeler/@_timeline.PaymentId/iptal">
-                <AntiforgeryToken />
-                <label class="check">
-                    <input type="checkbox" name="onay" value="1" required />
-                    İşlemin geri alınamayacağını anladım
-                </label>
-                <button type="submit" class="secondary"
-                        title="Gün sonu öncesi iptal — komisyon doğmaz">İptal (void)</button>
-            </form>
-            <form method="post" action="/odemeler/@_timeline.PaymentId/iade">
-                <AntiforgeryToken />
-                <input type="number" name="amountMinor" min="1" step="1"
-                       placeholder="Tutar (kuruş, boş = tamamı)" />
-                <label class="check">
-                    <input type="checkbox" name="onay" value="1" required />
-                    Paranın karta iade edileceğini anladım
-                </label>
-                <button type="submit" class="secondary">İade et</button>
-            </form>
-        </div>
-    }
-
     <div class="summary">
-        <div>
-            <span class="label">Durum</span>
-            <span class="badge @Fmt.StatusClass(_timeline.Status)">@Fmt.PaymentStatus(_timeline.Status)</span>
-        </div>
         <div><span class="label">Mal bedeli</span> @Fmt.Money(_timeline.AmountMinor, _timeline.Currency)</div>
-        <div><span class="label">Taksit</span> @(_timeline.Installments > 1 ? $"{_timeline.Installments}x" : "Tek çekim")</div>
-        <div><span class="label">Oluşturma</span> @Fmt.Date(_timeline.CreatedAt)</div>
+        @if (lastAttempt is { } la && la.AmountMinor != _timeline.AmountMinor)
+        {
+            <div><span class="label">Karttan çekilen (vade farkı dahil)</span> @Fmt.Money(la.AmountMinor, _timeline.Currency)</div>
+        }
+        <div><span class="label">POS</span> @Fmt.ConnectorName(lastAttempt?.ConnectorKey)</div>
+        @if (lastAttempt?.AuthCode is { Length: > 0 } auth)
+        {
+            <div><span class="label">Provizyon kodu</span> <span class="mono">@auth</span></div>
+        }
         @if (Fmt.Channel(_timeline.Channel) is { Length: > 0 } channel)
         {
             <div><span class="label">Kanal</span> @channel</div>
         }
-        @if (_timeline.Description is { Length: > 0 } description)
-        {
-            <div><span class="label">Açıklama</span> @description</div>
-        }
+        <div><span class="label">Bildirimler</span> <a class="link" href="/webhooklar">Webhook teslimatları</a></div>
     </div>
-
-    <p class="hint">
-        Bu ödemenin sisteminize giden bildirimleri:
-        <a class="link" href="/webhooklar">Webhook teslimatları →</a>
-    </p>
 
     @if (_timeline.RoutingResult is { } routing)
     {
@@ -104,7 +133,7 @@ else
         </div>
     }
 
-    <h2>Denemeler</h2>
+    <h2>POS denemeleri</h2>
     <div class="table-wrap">
         <table>
             <thead>
@@ -115,7 +144,7 @@ else
                     <th class="num">Çekilen</th>
                     <th>Durum</th>
                     <th class="hide-narrow">Kart</th>
-                    <th class="hide-narrow">Onay</th>
+                    <th class="hide-narrow">Provizyon</th>
                     <th>Sonuç</th>
                 </tr>
             </thead>
@@ -124,9 +153,9 @@ else
                 {
                     <tr>
                         <td>@attempt.AttemptNo</td>
-                        <td class="mono hide-narrow">@Fmt.Date(attempt.CreatedAt)</td>
+                        <td class="hide-narrow muted">@Fmt.Date(attempt.CreatedAt)</td>
                         <td>
-                            @attempt.ConnectorKey
+                            @Fmt.ConnectorName(attempt.ConnectorKey)
                             @if (attempt.ConnectorTxnId is { Length: > 0 } txn)
                             {
                                 @* Banka referansı ihtilafta sorulan ilk numaradır — tam hali DOM'da *@
@@ -135,7 +164,7 @@ else
                                 </div>
                             }
                         </td>
-                        <td class="num mono">@Fmt.Money(attempt.AmountMinor, _timeline.Currency)</td>
+                        <td class="num amount">@Fmt.Money(attempt.AmountMinor, _timeline.Currency)</td>
                         <td>
                             <span class="badge @AttemptStatusClass(attempt.Status)">@AttemptStatusText(attempt.Status)</span>
                         </td>
@@ -149,7 +178,7 @@ else
                             }
                             else
                             {
-                                <span class="badge ok">—</span>
+                                <span class="muted">Onaylandı</span>
                             }
                         </td>
                     </tr>
@@ -159,17 +188,27 @@ else
     </div>
 
     <h2>Zaman çizelgesi</h2>
-    <ol class="timeline">
-        @foreach (var entry in _timeline.Events)
-        {
-            <li>
-                <span class="when mono">@Fmt.Date(entry.CreatedAt)</span>
-                <span class="what">@entry.EventType</span>
-                <span class="who">@entry.Actor</span>
-                <pre class="payload wrap">@entry.Payload.ToString()</pre>
-            </li>
-        }
-    </ol>
+    @if (_timeline.Events.Count == 0)
+    {
+        <p class="muted">Bu ödeme için kayıtlı olay yok.</p>
+    }
+    else
+    {
+        <ol class="timeline">
+            @foreach (var entry in _timeline.Events)
+            {
+                <li>
+                    <span class="when">@Fmt.Date(entry.CreatedAt)</span>
+                    <span class="what mono">@entry.EventType</span>
+                    <span class="who">@entry.Actor</span>
+                    <details class="advanced">
+                        <summary>Olay verisi</summary>
+                        <pre class="payload wrap">@entry.Payload.ToString()</pre>
+                    </details>
+                </li>
+            }
+        </ol>
+    }
 }
 
 @code {
@@ -195,7 +234,7 @@ else
     private static string AttemptStatusText(string status) => status switch
     {
         "created" => "Oluşturuldu",
-        "three_ds_initiated" => "3D Başlatıldı",
+        "three_ds_initiated" => "3D başladı",
         "captured" => "Tahsil edildi",
         "failed" => "Başarısız",
         "voided" => "İptal edildi",

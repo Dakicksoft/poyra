@@ -10,7 +10,7 @@
     <p class="crumb"><a href="/mutabakat">← Mutabakat</a></p>
     <h1>Ekstre bulunamadı</h1>
     <p class="muted">
-        Bu adresteki ekstre bu hesapta yok — bağlantı eski ya da hatalı olabilir.
+        Bu ekstre hesabınızda bulunamadı. Bağlantı eski ya da hatalı olabilir.
         Yüklü ekstrelerin listesi Mutabakat sayfasındadır.
     </p>
 }
@@ -51,7 +51,7 @@ else
             </span>
             <span class="sub @(_report.DeltaSum > 0 ? "err-text" : _report.DeltaSum < 0 ? "ok-text" : "")">
                 @(_report.DeltaSum > 0
-                    ? $"{_report.OverchargedCount} işlemde fazla kesim — itiraz edilebilir"
+                    ? $"{_report.OverchargedCount} işlemde fazla kesinti, bankaya itiraz edilebilir"
                     : _report.DeltaSum < 0
                         ? $"{_report.UnderchargedCount} işlemde eksik kesim"
                         : "fark yok")
@@ -60,7 +60,7 @@ else
         <div class="tile @(_report.AgreementMissingCount > 0 ? "warn" : "")">
             <span class="label">Denetlenemeyen</span>
             <span class="value">@_report.AgreementMissingCount</span>
-            <span class="sub">anlaşma tanımsız — "fark yok" değil</span>
+            <span class="sub">Anlaşma oranı girilmemiş; fark hesaplanamadı</span>
         </div>
     </div>
 
@@ -74,7 +74,7 @@ else
     <h2>Uyuşmazlıklar</h2>
     @if (_report.Discrepancies.Count == 0)
     {
-        <p class="empty">Kuruşuna kadar uyumlu — itiraz gerektiren satır yok.</p>
+        <p class="empty">Kesintiler anlaşmayla kuruşu kuruşuna uyumlu. İtiraz edilecek satır yok.</p>
     }
     else
     {
@@ -111,7 +111,7 @@ else
                                 }
                                 else
                                 {
-                                    <span class="hint" title="Bu satır için anlaşma oranı tanımlı değil — beklenen komisyon ve fark hesaplanamaz">anlaşma tanımsız</span>
+                                    <span class="hint" title="Bu satır için anlaşma oranı girilmemiş; beklenen komisyon ve fark hesaplanamaz">anlaşma tanımsız</span>
                                 }
                             </td>
                             <td class="num mono">
@@ -133,7 +133,7 @@ else
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td><strong>Toplam</strong> — @_report.Discrepancies.Count satır</td>
+                        <td><strong>Toplam</strong> · @_report.Discrepancies.Count satır</td>
                         <td></td>
                         <td class="num mono"><strong>@Fmt.Money(grossTotal, "TRY")</strong></td>
                         <td></td>
@@ -149,7 +149,7 @@ else
         @if (unauditedRowCount > 0)
         {
             <p class="hint">
-                @unauditedRowCount satırda anlaşma tanımsız — bu satırlar Beklenen ve Fark toplamına dahil değildir.
+                @unauditedRowCount satırda anlaşma oranı girilmemiş. Bu satırlar Beklenen ve Fark toplamına dahil değildir.
             </p>
         }
     }
@@ -171,7 +171,7 @@ else
             @foreach (var line in _exceptions.AmountMismatch)
             {
                 <li><span class="badge warn">Tutar uyuşmuyor</span>
-                    <span class="mono">@line.OrderId</span> — ekstre @Fmt.Money(line.GrossMinor, "TRY")</li>
+                    <span class="mono">@line.OrderId</span> · ekstrede @Fmt.Money(line.GrossMinor, "TRY")</li>
             }
             @if (_exceptions.MissingInStatementCount > 0)
             {

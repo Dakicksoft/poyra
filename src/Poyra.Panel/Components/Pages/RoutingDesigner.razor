@@ -8,13 +8,17 @@
 @using Poyra.Panel.Routing
 @using Poyra.SharedKernel.Errors
 
-<PageTitle>Rota — Poyra</PageTitle>
+<PageTitle>Yönlendirme — Poyra</PageTitle>
 
-<h1>Rota kuralları</h1>
-<p class="muted">
-    Hangi işlemin hangi POS'a gideceğini burada belirlersiniz — ve yayına almadan önce
-    <strong>geçmiş işlemler üzerinde deneyip farkı görürsünüz</strong>.
-</p>
+<div class="page-head">
+    <div>
+        <h1>Rota kuralları</h1>
+        <p class="lead">
+            Hangi işlemin hangi POS'tan geçeceğini burada belirlersiniz. Yayına almadan önce
+            kuralı <strong>geçmiş işlemler üzerinde deneyip</strong> farkı görürsünüz.
+        </p>
+    </div>
+</div>
 
 @if (_message is { Length: > 0 })
 {
@@ -24,13 +28,31 @@
 <h2>Yayındaki kural</h2>
 @if (_active is null)
 {
-    <p class="empty">Aktif kural yok — öncelik sırası uygulanıyor.</p>
+    <p class="empty">Yayında kural yok. İşlemler POS'ların öncelik sırasına göre deneniyor.</p>
 }
 else
 {
-    <div class="reason">
-        <p class="lead">@_active.Name <span class="hint">sürüm @_active.Version</span></p>
+    var lines = RuleSummary.Describe(_active.Document);
+    <div class="active-rule">
+    <p class="muted">@_active.Name <span class="hint">· sürüm @_active.Version</span></p>
+    @if (lines.Count > 0)
+    {
+        <ol class="rule-summary">
+            @for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                <li>
+                    <span class="rs-no">@(i == lines.Count - 1 ? "∗" : (i + 1).ToString())</span>
+                    <span class="rs-name">@line.Name</span>
+                    <span class="rs-text">@line.Condition → <strong>@line.Target</strong></span>
+                </li>
+            }
+        </ol>
+    }
+    <details class="advanced" open="@(lines.Count == 0)">
+        <summary>Kural belgesi (JSON)</summary>
         <pre class="payload wrap">@Pretty(_active.Document)</pre>
+    </details>
     </div>
 }
 
@@ -46,7 +68,7 @@ else
                  is { } commitment)
             {
                 <span class="hint">
-                    taahhüt @Fmt.Money(commitment.MonthlyTargetMinor, "TRY")/ay —
+                    taahhüt @Fmt.Money(commitment.MonthlyTargetMinor, "TRY")/ay ·
                     @if (commitment.GapMinor > 0)
                     {
                         <text>kalan @Fmt.Money(commitment.GapMinor, "TRY") / @commitment.DaysLeft gün</text>
@@ -119,7 +141,7 @@ else
     {
         <div class="alert warn" role="status">
             <p>
-                <strong>'@_ruleName'</strong> yayına alınacak — @_draftRuleCount kural,
+                <strong>'@_ruleName'</strong> yayına alınacak: @_draftRuleCount kural,
                 @_draftConditionCount koşul. Canlı trafiğe anında uygulanır.
             </p>
             @if (_simulation is { } lastSim)
@@ -132,8 +154,8 @@ else
             else
             {
                 <p>
-                    <strong>Simüle etmeden yayınlıyorsunuz</strong> — kuralı önce geçmiş
-                    işlemler üzerinde denemeniz önerilir.
+                    <strong>Simüle etmeden yayınlıyorsunuz.</strong> Kuralı önce geçmiş
+                    işlemler üzerinde denemenizi öneririz.
                 </p>
             }
             <div class="actions">
@@ -273,7 +295,7 @@ else
                         <tr>
                             <td colspan="4">
                                 <div class="alert warn" role="status">
-                                    '@rule.Name' sürüm @rule.Version aktive edilecek — yayındaki
+                                    '@rule.Name' sürüm @rule.Version yayına alınacak. Yayındaki
                                     kuralın yerini alır ve canlı trafiğe anında uygulanır.
                                     <div class="actions">
                                         <button class="primary" disabled="@_busy"
@@ -393,7 +415,7 @@ else
                 return;
 
             _simulation = await Dispatcher.Ask(new SimulateRoutingQuery(document, _days, 1000));
-            _message = $"{_simulation.SampleSize} işlem denendi — hiçbir şey değiştirilmedi (salt okuma).";
+            _message = $"{_simulation.SampleSize} işlem üzerinde denendi. Hiçbir kayıt değiştirilmedi.";
             _messageKind = "ok";
         }
         catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)
@@ -447,7 +469,7 @@ else
             await LoadAsync();
 
             _message = $"'{created.Name}' sürüm {created.Version} yayına alındı. "
-                       + "Önceki sürüm silinmedi — sürüm geçmişinden geri dönebilirsiniz.";
+                       + "Önceki sürüm silinmedi; sürüm geçmişinden geri dönebilirsiniz.";
             _messageKind = "ok";
         }
         catch (Exception ex) when (ex is PoyraException or FluentValidation.ValidationException)

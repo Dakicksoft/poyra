@@ -232,7 +232,7 @@ public sealed class ConnectorManagementTests : IDisposable
 
         // Katalog seçimi sayfada dinamik form üretir
         var page = await panel.GetStringAsync("/baglantilar?konnektor=mockbank");
-        page.ShouldContain("Yeni bağlantı hesabı");
+        page.ShouldContain("Sanal POS ekle");
         page.ShouldContain("cred_secret"); // katalog şemasından üretilen alan
 
         var create = await panel.PostAsync("/baglantilar/ekle",

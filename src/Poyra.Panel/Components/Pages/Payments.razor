@@ -5,28 +5,32 @@
 
 <PageTitle>Ödemeler — Poyra</PageTitle>
 
-<h1>Ödemeler</h1>
+<div class="page-head">
+    <div>
+        <h1>Ödemeler</h1>
+        <p class="muted">Tüm kanallardan gelen tahsilatlar: API, ödeme linki, abonelik ve saha.</p>
+    </div>
+    <div class="head-actions">
+        <a class="button primary" href="/baglantilar-odeme"><Icon Name="plus" />Ödeme linki</a>
+    </div>
+</div>
 
-<form method="get" class="filters">
-    <label>
-        Durum
-        <select name="durum">
-            <option value="">Tümü</option>
-            @foreach (var (value, label) in Statuses)
-            {
-                <option value="@value" selected="@(Durum == value)">@label</option>
-            }
-        </select>
-    </label>
-    <button type="submit" class="secondary">Filtrele</button>
-</form>
+<nav class="segmented" aria-label="Durum süzgeci">
+    <a href="/odemeler" class="@(string.IsNullOrEmpty(Durum) ? "on" : "")"
+       aria-current="@(string.IsNullOrEmpty(Durum) ? "page" : null)">Tümü</a>
+    @foreach (var (value, label) in Statuses)
+    {
+        <a href="/odemeler?durum=@value" class="@(Durum == value ? "on" : "")"
+           aria-current="@(Durum == value ? "page" : null)">@label</a>
+    }
+</nav>
 
 @if (_items.Count > 0)
 {
     <p class="hint">
         @(_before is { } cursor
             ? $"{Fmt.Date(cursor)} öncesinden {_items.Count} kayıt"
-            : $"En yeni {_items.Count} kayıt")@(_hasMore ? "" : " — listenin sonu")
+            : $"En yeni {_items.Count} kayıt")@(_hasMore ? "" : ". Listenin sonu.")
     </p>
 }
 
@@ -37,11 +41,11 @@
     <div class="actions">
         @if (_before is not null)
         {
-            <a class="ghost" href="@PageUrl(before: null)">← En yeniye dön</a>
+            <a class="ghost" href="@PageUrl(before: null)">En yeniye dön</a>
         }
         @if (_hasMore)
         {
-            <a class="ghost" href="@PageUrl(before: _items[^1].CreatedAt)">Daha eski →</a>
+            <a class="ghost" href="@PageUrl(before: _items[^1].CreatedAt)">Daha eski kayıtlar</a>
         }
     </div>
 }
@@ -53,9 +57,9 @@
     [
         ("succeeded", "Başarılı"),
         ("failed", "Başarısız"),
-        ("requires_action", "3D Bekliyor"),
+        ("requires_action", "3D bekleniyor"),
         ("processing", "İşleniyor"),
-        ("cancelled", "İptal"),
+        ("cancelled", "İptal edildi"),
         ("expired", "Süresi doldu"),
         ("created", "Oluşturuldu"),
     ];

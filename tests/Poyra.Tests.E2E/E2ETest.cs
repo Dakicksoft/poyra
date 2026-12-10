@@ -107,6 +107,8 @@ public abstract class E2ETest(PoyraAppFixture uygulama, ITestOutputHelper cikti)
         await Sayfa.GotoAsync($"{Uygulama.PanelAdres}/giris");
         await Sayfa.GetByLabel("E-posta").FillAsync(eposta);
         await Sayfa.GetByLabel("Parola", new() { Exact = true }).FillAsync(PoyraAppFixture.Parola);
+        // İşyeri kodu "Birden çok işyeriniz mi var?" altında kapalı durur; önce açılır.
+        await Sayfa.GetByText("Birden çok işyeriniz mi var?").ClickAsync();
         await Sayfa.GetByLabel("İşyeri kodu").FillAsync(isyeriKodu);
         await Sayfa.GetByRole(AriaRole.Button, new() { Name = "Giriş yap" }).ClickAsync();
     }

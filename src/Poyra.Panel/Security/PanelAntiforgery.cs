@@ -36,7 +36,7 @@ public sealed class AntiforgeryEndpointFilter : IEndpointFilter
                 ? uri.AbsolutePath
                 : "/";
             var flash = Uri.EscapeDataString(PanelFlash.Protect(
-                "Oturum güvenlik damgası eskimişti — sayfa yenilendi, lütfen işlemi tekrar deneyin."));
+                "Sayfa uzun süre açık kaldığı için yenilendi. İşlemi tekrar deneyin."));
             return Results.Redirect($"{back}?hata={flash}");
         }
 

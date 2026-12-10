@@ -70,11 +70,11 @@ public sealed class PanelDavranisTests(PoyraAppFixture uygulama, ITestOutputHelp
         await Assertions.Expect(gezinme).ToBeVisibleAsync();
 
         // Print stilleri yalnız yazdırma kipinde devreye girer; hiçbir HTTP testi bunu
-        // göremez. Muhasebeciye verilen çıktıda menü ve "Filtrele" düğmesi olmamalı.
+        // göremez. Muhasebeciye verilen çıktıda menü ve durum süzgeci olmamalı.
         await Sayfa.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
 
         await Assertions.Expect(gezinme).ToBeHiddenAsync();
-        await Assertions.Expect(Sayfa.GetByRole(AriaRole.Button, new() { Name = "Filtrele" }))
+        await Assertions.Expect(Sayfa.GetByRole(AriaRole.Navigation, new() { Name = "Durum süzgeci" }))
             .ToBeHiddenAsync();
         await Assertions.Expect(Sayfa.GetByRole(AriaRole.Heading, new() { Name = "Ödemeler" }))
             .ToBeVisibleAsync(); // içerik kalmalı
@@ -87,7 +87,7 @@ public sealed class PanelDavranisTests(PoyraAppFixture uygulama, ITestOutputHelp
     /// </summary>
     [Theory]
     [InlineData("/alacaklar", "Bankalardan alacak")]
-    [InlineData("/uyum", "Uyum ve denetim")]
+    [InlineData("/uyum", "Denetim kayıtları")]
     [InlineData("/risk", "Risk kuralları")]
     [InlineData("/musteriler", "Müşteriler")]
     [InlineData("/guvenlik", "Güvenlik")]

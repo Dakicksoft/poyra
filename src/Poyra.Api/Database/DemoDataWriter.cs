@@ -66,10 +66,10 @@ public static class DemoDataWriter
 
         // CreateTenantHandler işyeri bağlamını kendisi kurdu; buradan sonraki modül
         // yazmaları RLS altında o işyerine düşer.
-        await WriteCustomersAndPaymentsAsync(
-            services, tenant.TenantId, tenant.ProfileId, cancellationToken);
+        var accountId = await WriteConnectorAndRulesAsync(services, tenant.TenantId, cancellationToken);
 
-        await WriteConnectorAndRulesAsync(services, tenant.TenantId, cancellationToken);
+        await WriteCustomersAndPaymentsAsync(
+            services, tenant.TenantId, tenant.ProfileId, accountId, cancellationToken);
 
         logger.LogInformation("Demo müşteri, ödeme ve bağlantı verisi yazıldı.");
     }
@@ -82,11 +82,11 @@ public static class DemoDataWriter
     /// ekranları boş açılmasın diye. Bağlantıda GERÇEK banka kimliği yoktur:
     /// kimlik alanı boş, TestMode açık.
     /// </summary>
-    private static async Task WriteConnectorAndRulesAsync(
+    private static async Task<Guid> WriteConnectorAndRulesAsync(
         IServiceProvider services, Guid tenantId, CancellationToken cancellationToken)
     {
         var connectorsDb = services.GetRequiredService<ConnectorsDbContext>();
-        connectorsDb.ConnectorAccounts.Add(new ConnectorAccount
+        var account = new ConnectorAccount
         {
             TenantId = tenantId,
             ConnectorKey = NestPayConnector.ConnectorKey,
@@ -94,7 +94,8 @@ public static class DemoDataWriter
             CredentialsEncrypted = [],   // demo: gerçek kimlik yok
             TestMode = true,
             Priority = 100,
-        });
+        };
+        connectorsDb.ConnectorAccounts.Add(account);
         await connectorsDb.SaveChangesAsync(cancellationToken);
 
         // Belge RuleDocument şemasıdır (src/Modules/Poyra.Modules.Routing/Dsl/RuleDocument.cs).
@@ -123,15 +124,24 @@ public static class DemoDataWriter
         });
         await routingDb.SaveChangesAsync(cancellationToken);
 
+        // Link, ödeme sayfasının slug ile bulabilmesi için arama kaydıyla BİRLİKTE yazılır
+        // (CreatePaymentLink akışıyla aynı). Arama kaydı yoksa müşteri 404 görür.
         var linksDb = services.GetRequiredService<PaymentLinksDbContext>();
-        linksDb.PaymentLinks.Add(new PaymentLink
+        var link = new PaymentLink
         {
             TenantId = tenantId,
             Slug = PaymentLink.NewSlug(),
-            Description = "Demo ürün — tek çekim",
-            AmountMinor = 49900,
-            MaxInstallments = 3,
+            Description = "Kablosuz kulaklık",
+            AmountMinor = 249900,
+            MaxInstallments = 6,
             MaxUsage = 0,   // sınırsız
+        };
+        linksDb.PaymentLinks.Add(link);
+        linksDb.PaymentLinkLookups.Add(new PaymentLinkLookup
+        {
+            Slug = link.Slug,
+            TenantId = link.TenantId,
+            PaymentLinkId = link.Id,
         });
         await linksDb.SaveChangesAsync(cancellationToken);
 
@@ -145,26 +155,33 @@ public static class DemoDataWriter
             Active = true,
         });
         await webhooksDb.SaveChangesAsync(cancellationToken);
+
+        return account.Id;
     }
 
     /// <summary>
-    /// Demo müşterileri ve son 30 güne yayılmış ödemeler. Tutarlar ve tarihler
-    /// SABİTTİR (Random yok): demo ekran görüntüleri dağıtımlar arasında değişmesin.
+    /// Demo müşterileri ve son 30 güne yayılmış ödemeler. Her ödemenin bir POS
+    /// denemesi vardır: panelin hacim, onay oranı ve POS kolonları denemeden okunur;
+    /// denemesiz ödeme Genel Bakış'ı sıfır gösterir. Tutarlar ve tarihler SABİTTİR
+    /// (Random yok): demo ekran görüntüleri dağıtımlar arasında değişmesin.
     /// </summary>
     private static async Task WriteCustomersAndPaymentsAsync(
-        IServiceProvider services, Guid tenantId, Guid profileId, CancellationToken cancellationToken)
+        IServiceProvider services, Guid tenantId, Guid profileId, Guid accountId,
+        CancellationToken cancellationToken)
     {
         var customersDb = services.GetRequiredService<CustomersDbContext>();
         var paymentsDb = services.GetRequiredService<PaymentsDbContext>();
-        var today = services.GetRequiredService<IClock>().UtcNow;
+        var now = services.GetRequiredService<IClock>().UtcNow;
 
         string[,] people =
         {
-            { "mus-001", "Ayşe Yılmaz",  "ayse@ornek.test",   "+905321112233" },
-            { "mus-002", "Mehmet Demir", "mehmet@ornek.test", "+905332223344" },
-            { "mus-003", "Zeynep Kaya",  "zeynep@ornek.test", "+905343334455" },
-            { "mus-004", "Emre Şahin",   "emre@ornek.test",   "+905354445566" },
-            { "mus-005", "Elif Çelik",   "elif@ornek.test",   "+905365556677" },
+            { "mus-001", "Ayşe Yılmaz",   "ayse@ornek.test",   "+905321112233" },
+            { "mus-002", "Mehmet Demir",  "mehmet@ornek.test", "+905332223344" },
+            { "mus-003", "Zeynep Kaya",   "zeynep@ornek.test", "+905343334455" },
+            { "mus-004", "Emre Şahin",    "emre@ornek.test",   "+905354445566" },
+            { "mus-005", "Elif Çelik",    "elif@ornek.test",   "+905365556677" },
+            { "mus-006", "Burak Aydın",   "burak@ornek.test",  "+905376667788" },
+            { "mus-007", "Selin Arslan",  "selin@ornek.test",  "+905387778899" },
         };
 
         for (var i = 0; i < people.GetLength(0); i++)
@@ -181,38 +198,94 @@ public static class DemoDataWriter
 
         await customersDb.SaveChangesAsync(cancellationToken);
 
-        // 24 ödeme: her dördüncüsü başarısız, kalanı başarılı.
-        const int count = 24;
-        var written = new List<PaymentIntent>(count);
+        // Kart bilgileri: BIN + maske, banka EFT kodu, program, şema. Gerçek kart numarası DEĞİL.
+        (string Pan, string Bank, string Program, string Brand)[] cards =
+        [
+            ("540667******1043", "0062", "Bonus", "mastercard"),
+            ("454360******8127", "0064", "Maximum", "visa"),
+            ("492130******3355", "0067", "World", "visa"),
+            ("979203******6021", "0010", "Bankkart", "troy"),
+            ("552608******7419", "0046", "Axess", "mastercard"),
+            ("415565******2290", "0111", "CardFinans", "visa"),
+        ];
+
+        (string Code, string Raw, string Message)[] declines =
+        [
+            ("poyra.insufficient_funds", "51", "Yetersiz bakiye"),
+            ("poyra.three_ds_failed", "MD:0", "3D doğrulama başarısız"),
+            ("poyra.card_declined", "05", "Onaylanmadı"),
+            ("poyra.expired_card", "54", "Kartın süresi dolmuş"),
+        ];
+
+        // ~3 ödeme/gün, 30 gün. Her yedinci deneme reddedilir (~%86 onay oranı).
+        const int count = 92;
+        var intents = new List<PaymentIntent>(count);
+        var attempts = new List<PaymentAttempt>(count);
+
+        // Sabit tohumlu doğrusal eşlenik üreteç: tutarlar düzensiz görünür ama her
+        // kurulumda aynıdır (Random'ın sürümler arası çıktısına bağlı kalınmaz).
+        var seed = 20261210L;
+        long Next() => seed = (seed * 1103515245 + 12345) & 0x7fffffff;
 
         for (var i = 0; i < count; i++)
         {
+            // 89,90 ₺ ile ~3.900 ₺ arası; küçük sepetler daha sık.
+            var r = Next() % 1000;
+            var amount = 8990 + (r * r * 381 / 1000);
+            var installments = (i % 5) switch { 0 => 3, 3 => 6, _ => 1 };
             var payment = PaymentIntent.Create(
                 tenantId,
                 profileId,
-                Money.Of(14990 + (i * 3175), "TRY"),
-                $"Demo sipariş #{1000 + i}",
-                installments: i % 4 == 0 ? 3 : 1,
+                Money.Of(amount, "TRY"),
+                $"Sipariş #{48210 + i}",
+                installments: installments,
                 customerRef: people[i % people.GetLength(0), 0],
-                channel: "api");
+                channel: i % 6 == 0 ? "link" : "api");
 
-            if (i % 4 == 1)
+            var attempt = PaymentAttempt.Open(payment, 1, NestPayConnector.ConnectorKey, accountId);
+            var card = cards[i % cards.Length];
+            attempt.AttachCardFacts(card.Program, card.Bank, card.Brand);
+            attempt.LatencyMs = 640 + ((i * 137) % 1400);
+
+            var declined = i % 7 == 3;
+            var decline = declines[i % declines.Length];
+            attempt.MarkDirectAuthorized(
+                success: !declined,
+                authCode: declined ? null : $"{(i * 48271) % 1000000:D6}",
+                connectorTxnId: $"DEMO{i:D6}",
+                maskedPan: card.Pan,
+                unifiedCode: declined ? decline.Code : "",
+                rawCode: declined ? decline.Raw : null,
+                rawMessage: declined ? decline.Message : null,
+                now: now);
+
+            if (declined)
                 payment.MarkFailed();
             else
                 payment.MarkSucceededDirect();
 
             paymentsDb.PaymentIntents.Add(payment);
-            written.Add(payment);
+            paymentsDb.PaymentAttempts.Add(attempt);
+            intents.Add(payment);
+            attempts.Add(attempt);
         }
 
         await paymentsDb.SaveChangesAsync(cancellationToken);
 
-        // Tarihleri geriye yay. Denetim yorumlayıcısı CreatedAt'i YALNIZ Added durumunda
+        // Tarihleri geriye yay: en eski 29 gün önce, son birkaçı bugün. Saatler iş
+        // saatlerine dağılır. Denetim yorumlayıcısı CreatedAt'i YALNIZ Added durumunda
         // yazar; bu ikinci kayıt Modified olduğu için üzerine yazmaz.
-        for (var i = 0; i < written.Count; i++)
+        var today = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        for (var i = 0; i < intents.Count; i++)
         {
-            var daysAgo = 29 - (i * 29 / Math.Max(1, written.Count - 1));
-            written[i].CreatedAt = today.AddDays(-daysAgo);
+            var daysAgo = 29 - (i * 30 / count);
+            var minutes = 6 * 60 + ((i * 211) % (11 * 60));   // 09:00–20:00 (TSİ)
+            var at = today.AddDays(-daysAgo).AddMinutes(minutes);
+            if (at > now)
+                at = now.AddMinutes(-(count - i) * 7);
+
+            intents[i].CreatedAt = at;
+            attempts[i].CreatedAt = at;
         }
 
         await paymentsDb.SaveChangesAsync(cancellationToken);

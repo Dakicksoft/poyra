@@ -4,60 +4,117 @@
 @using Poyra.Modules.Payments.Features.ListPayments
 @using Poyra.Modules.Connectors.Features
 @inject IDispatcher Dispatcher
+@inject PanelPrincipalBinder Session
 
 <PageTitle>Genel Bakış — Poyra</PageTitle>
 
-<h1>Genel Bakış</h1>
-<p class="muted">Bugünün özeti ve son işlemler.</p>
+<div class="page-head">
+    <div>
+        <h1>Genel Bakış</h1>
+        <p class="muted">@Greeting(), @Session.TenantName. @Fmt.DateOnly(System.DateOnly.FromDateTime(NowTr.DateTime)) itibarıyla durum.</p>
+    </div>
+    <div class="head-actions">
+        <a class="ghost" href="/analiz">Analiz</a>
+        <a class="button primary" href="/baglantilar-odeme"><Icon Name="plus" />Ödeme linki</a>
+    </div>
+</div>
 
 @if (_troubled.Count > 0)
 {
     <div class="alert warn" role="alert">
-        <strong>POS bağlantı uyarısı:</strong>
-        @string.Join(", ", _troubled.Select(a => a.Label)) şu an sağlıksız görünüyor —
-        trafik sağlıklı hesaplara yönlendiriliyor.
-        <a href="/baglantilar">Bağlantıları incele →</a>
+        <strong>@string.Join(", ", _troubled.Select(a => a.Label))</strong> şu an yanıt vermiyor.
+        İşlemler sağlıklı POS'lara yönlendiriliyor. <a href="/baglantilar">POS'ları incele</a>
     </div>
 }
 
-<div class="tiles">
-    <div class="tile">
-        <span class="label">Bugün tahsilat</span>
-        <span class="value">@Fmt.Money(_today?.GmvMinor ?? 0, "TRY")</span>
-        <span class="sub">@(_today?.Succeeded ?? 0) başarılı deneme</span>
-    </div>
-    <div class="tile">
-        <span class="label">Başarı oranı (bugün)</span>
-        <span class="value">@RateText(_today)</span>
-        <span class="sub">@(_yesterday is { } y ? $"dün: {RateText(y)}" : $"{FailedToday} başarısız")</span>
-    </div>
-    <div class="tile">
-        <span class="label">Bekleyen (3DS)</span>
-        <span class="value">@(_pendingCount >= PendingCap ? $"{PendingCap}+" : _pendingCount.ToString())</span>
-        <span class="sub">müşteri dönüşü bekliyor</span>
-    </div>
-    <a class="tile @(_troubled.Count > 0 ? "warn" : "")" href="/baglantilar">
-        <span class="label">Bağlantı sağlığı</span>
-        <span class="value">@(_accounts.Count - _troubled.Count)/@_accounts.Count</span>
-        <span class="sub">@(_troubled.Count > 0 ? $"{_troubled.Count} hesap sorunlu →" : "tümü sağlıklı →")</span>
-    </a>
-</div>
-
-@if (_overview is { ByDay.Count: > 1 })
+@if (_accounts.Count == 0 || (_overview?.Attempts ?? 0) == 0)
 {
-    <div class="spark-head">
-        <h2>Son 7 gün başarı oranı</h2>
-        <span class="hint">deneme bazında · @Fmt.DateOnly(_overview.FromDay) – @Fmt.DateOnly(_overview.ToDay)</span>
+    <section class="setup" aria-labelledby="kurulum-baslik">
+        <h2 id="kurulum-baslik">Tahsilata başlamak için üç adım</h2>
+        <p class="muted">Her adım birkaç dakika sürer. Tamamlananlar işaretlenir.</p>
+        <ol>
+            <li class="@(_accounts.Count > 0 ? "done" : "")">
+                <a href="/baglantilar">
+                    <span class="step-no">@(_accounts.Count > 0 ? "✓" : "1")</span>
+                    <span class="step-text"><strong>Sanal POS bağlayın</strong><span>Bankanızın üye işyeri bilgileriyle</span></span>
+                </a>
+            </li>
+            <li>
+                <a href="/baglantilar-odeme">
+                    <span class="step-no">2</span>
+                    <span class="step-text"><strong>İlk ödeme linkini oluşturun</strong><span>SMS, e-posta ya da QR ile paylaşın</span></span>
+                </a>
+            </li>
+            <li>
+                <a href="/webhooklar">
+                    <span class="step-no">3</span>
+                    <span class="step-text"><strong>Sisteminizi bağlayın</strong><span>Webhook ile ödeme sonuçlarını alın</span></span>
+                </a>
+            </li>
+        </ol>
+    </section>
+}
+
+<section class="hero" aria-label="Bugünün tahsilatı">
+    <div>
+        <div class="hero-label">Bugünkü tahsilat</div>
+        <div class="hero-value">
+            @MoneyWhole(_today?.GmvMinor ?? 0)<span class="cents">@MoneyCents(_today?.GmvMinor ?? 0)</span>
+        </div>
+        <div class="hero-meta">
+            @if (DeltaText() is { } delta)
+            {
+                <span class="delta @DeltaClass()">@delta</span>
+                <span>düne göre</span>
+            }
+            <span>@(_today?.Succeeded ?? 0) onaylı işlem</span>
+        </div>
     </div>
-    <div class="spark rate">
-        @foreach (var day in _overview.ByDay)
+    <div>
+        @if (_overview is { ByDay.Count: > 1 })
         {
-            var rate = day.Attempts == 0 ? 0 : 100.0 * day.Succeeded / day.Attempts;
-            <span class="bar" style="height: @(Math.Max(rate, 4).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"
-                  title="@Fmt.DateOnly(day.Day): %@rate.ToString("0.0", Tr) (@day.Attempts deneme)"></span>
+            var peak = Math.Max(1, _overview.ByDay.Max(d => d.GmvMinor));
+            <div class="spark" role="img" aria-label="Son @_overview.ByDay.Count günün günlük tahsilatı">
+                @for (var i = 0; i < _overview.ByDay.Count; i++)
+                {
+                    var day = _overview.ByDay[i];
+                    var height = Math.Max(3, day.GmvMinor * 100 / peak);
+                    <span class="bar @(i == _overview.ByDay.Count - 1 ? "today" : "")"
+                          style="height: @height%"
+                          title="@Fmt.DateOnly(day.Day): @Fmt.Money(day.GmvMinor, "TRY") (@day.Succeeded onaylı işlem)"></span>
+                }
+            </div>
+            <div class="spark-axis">
+                <span>@Fmt.DateOnly(_overview.FromDay)</span>
+                <span>Son @_overview.ByDay.Count gün · toplam @Fmt.Money(_overview.GmvMinor, "TRY")</span>
+                <span>Bugün</span>
+            </div>
         }
     </div>
-}
+</section>
+
+<div class="tiles">
+    <a class="tile" href="/analiz">
+        <span class="label">Onay oranı (bugün)</span>
+        <span class="value">@RateText(_today)</span>
+        <span class="sub">@(_yesterday is { } y ? $"Dün {RateText(y)}" : $"{FailedToday} işlem reddedildi")</span>
+    </a>
+    <a class="tile" href="/odemeler?durum=requires_action">
+        <span class="label">3D Secure bekleyen</span>
+        <span class="value">@(_pendingCount >= PendingCap ? $"{PendingCap}+" : _pendingCount.ToString())</span>
+        <span class="sub">Müşterinin bankadan dönmesi bekleniyor</span>
+    </a>
+    <a class="tile" href="/analiz">
+        <span class="label">Ortalama sepet (@(_overview?.Days ?? 14) gün)</span>
+        <span class="value">@Fmt.Money(_overview?.AverageBasketMinor ?? 0, "TRY")</span>
+        <span class="sub">@(_overview?.Succeeded ?? 0) onaylı işlem üzerinden</span>
+    </a>
+    <a class="tile @(_troubled.Count > 0 ? "warn" : "")" href="/baglantilar">
+        <span class="label">Sanal POS durumu</span>
+        <span class="value">@(_accounts.Count - _troubled.Count)/@_accounts.Count</span>
+        <span class="sub">@(_accounts.Count == 0 ? "Henüz POS bağlanmadı" : _troubled.Count > 0 ? $"{_troubled.Count} POS yanıt vermiyor" : "Tümü çalışıyor")</span>
+    </a>
+</div>
 
 <LiveFeed />
 
@@ -65,6 +122,8 @@
     private const int PendingCap = 100;
     private static readonly System.Globalization.CultureInfo Tr =
         System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+
+    private static DateTimeOffset NowTr => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(3));
 
     private AnalyticsOverviewDto? _overview;
     private DayRow? _today, _yesterday;
@@ -76,7 +135,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _overview = await Dispatcher.Ask(new AnalyticsOverviewQuery(7));
+        _overview = await Dispatcher.Ask(new AnalyticsOverviewQuery(14));
         _accounts = await Dispatcher.Ask(new ListConnectorAccountsQuery());
         _pendingCount = (await Dispatcher.Ask(
             new ListPaymentsQuery("requires_action", PendingCap, Before: null))).Count;
@@ -84,6 +143,34 @@
         _today = _overview.ByDay.Count > 0 ? _overview.ByDay[^1] : null;
         _yesterday = _overview.ByDay.Count > 1 ? _overview.ByDay[^2] : null;
         _troubled = _accounts.Where(a => a.Health != "healthy").ToList();
+    }
+
+    private static string Greeting() => NowTr.Hour switch
+    {
+        < 6 => "İyi geceler",
+        < 12 => "Günaydın",
+        < 18 => "İyi günler",
+        _ => "İyi akşamlar",
+    };
+
+    // "12.480,50 ₺" → "12.480" + ",50 ₺": kuruş daha küçük yazılır, göz tutara gider
+    private static string MoneyWhole(long minor) => (minor / 100).ToString("N0", Tr);
+    private static string MoneyCents(long minor) => $",{Math.Abs(minor % 100):00} ₺";
+
+    private string? DeltaText()
+    {
+        if (_yesterday is not { GmvMinor: > 0 } y || _today is null)
+            return null;
+        var change = (double)(_today.GmvMinor - y.GmvMinor) / y.GmvMinor;
+        var arrow = change > 0.005 ? "↑" : change < -0.005 ? "↓" : "→";
+        return string.Create(Tr, $"{arrow} %{Math.Abs(change) * 100:0.0}");
+    }
+
+    private string DeltaClass()
+    {
+        if (_yesterday is not { GmvMinor: > 0 } y || _today is null) return "flat";
+        var change = (double)(_today.GmvMinor - y.GmvMinor) / y.GmvMinor;
+        return change > 0.005 ? "up" : change < -0.005 ? "down" : "flat";
     }
 
     private static string RateText(DayRow? day)

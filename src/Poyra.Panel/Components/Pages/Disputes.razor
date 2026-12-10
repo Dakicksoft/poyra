@@ -3,12 +3,12 @@
 @using Poyra.Modules.Disputes.Features
 @inject IDispatcher Dispatcher
 
-<PageTitle>İtirazlar — Poyra</PageTitle>
+<PageTitle>Harcama itirazları — Poyra</PageTitle>
 
 <h1>Harcama itirazları</h1>
 <p class="lead">
-    Kaçırılan kanıt süresi — savunma ne kadar güçlü olursa olsun — <strong>otomatik
-    kayıptır</strong>. Bu ekran "hangi dosya yanıyor" sorusuna göre sıralanır.
+    Kanıt süresi kaçırılan dosya, savunma ne kadar güçlü olursa olsun <strong>kaybedilir</strong>.
+    Bu liste süresi en yakın dosyadan başlayarak sıralanır.
 </p>
 
 @if (PanelFlash.Reveal(Sonuc) is { } sonucMesaj)
@@ -23,7 +23,7 @@
 @if (_burning.Count > 0)
 {
     <div class="alert err" role="alert">
-        <strong>@_burning.Count dosyanın süresi 3 günden az</strong> —
+        <strong>@_burning.Count dosyanın süresi 3 günden az.</strong>
         toplam @MixedSum(_burning) risk altında.
     </div>
 }
@@ -92,13 +92,13 @@
     {
         <div class="empty-state">
             <p class="es-title">Filtreyle eşleşen dosya yok</p>
-            <p class="es-hint"><a href="/itirazlar">Filtreleri temizle</a> — tüm dosyaları gör.</p>
+            <p class="es-hint"><a href="/itirazlar">Süzgeçleri temizleyip</a> tüm dosyaları görün.</p>
         </div>
     }
     else
     {
         <div class="empty-state">
-            <p class="es-title">Kayıt yok — bu iyi haber.</p>
+            <p class="es-title">Harcama itirazı yok.</p>
             <p class="es-hint">Banka bir itiraz bildirdiğinde dosya burada açılır ve kanıt süresi işlemeye başlar.</p>
         </div>
     }

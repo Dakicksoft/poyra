@@ -18,7 +18,7 @@
             <span class="hint">· @t.ToOffset(TimeSpan.FromHours(3)).ToString("HH:mm:ss")</span>
         }
     </span>
-    <a class="more" href="/odemeler">Tümü →</a>
+    <a class="more" href="/odemeler">Tüm ödemeler</a>
 </div>
 
 <PaymentTable Items="_items" />
@@ -71,8 +71,8 @@
             {
                 _alertOk = notification.Detail != "down";
                 _alert = _alertOk
-                    ? $"{notification.EntityId} yeniden sağlıklı."
-                    : $"{notification.EntityId} erişilemiyor — trafik diğer POS'lara yönlendiriliyor.";
+                    ? $"{notification.EntityId} yeniden çalışıyor."
+                    : $"{notification.EntityId} yanıt vermiyor. İşlemler diğer POS'lara yönlendiriliyor.";
             }
             else
             {
