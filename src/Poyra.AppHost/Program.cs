@@ -41,20 +41,22 @@ var uygulamaBaglantisi = ReferenceExpression.Create(
     $"Database=poyra;Username=poyra_app;Password=poyra_app_pw");
 
 // --- Uygulamalar -------------------------------------------------------------
+// Projeler yol ile eklenir (AppHost klasörüne göre); ProjectReference ve Projects.*
+// üretilen tipleri yoktur. Uç noktalar her projenin launchSettings.json'ından gelir.
 // Geliştirmede şemayı API açılışta uygular (Database:AutoMigrate); Panel ve Checkout
 // bu yüzden API'nin hazır olmasını bekler — boş şemaya bağlanıp patlamazlar.
-var api = builder.AddProject<Projects.Poyra_Api>("api")
+var api = builder.AddDotnetProject("api", "../Poyra.Api/Poyra.Api.csproj")
     .WithEnvironment("ConnectionStrings__Poyra", uygulamaBaglantisi)
     .WithEnvironment("ConnectionStrings__PoyraMigrations", veritabani)
     .WithHttpHealthCheck("/health/ready")
     .WaitFor(veritabani);
 
-var panel = builder.AddProject<Projects.Poyra_Panel>("panel")
+var panel = builder.AddDotnetProject("panel", "../Poyra.Panel/Poyra.Panel.csproj")
     .WithEnvironment("ConnectionStrings__Poyra", uygulamaBaglantisi)
     .WithEnvironment("ConnectionStrings__PoyraMigrations", veritabani)
     .WaitFor(api);
 
-var checkout = builder.AddProject<Projects.Poyra_Checkout>("checkout")
+var checkout = builder.AddDotnetProject("checkout", "../Poyra.Checkout/Poyra.Checkout.csproj")
     .WithEnvironment("ConnectionStrings__Poyra", uygulamaBaglantisi)
     .WithEnvironment("ConnectionStrings__PoyraMigrations", veritabani)
     .WaitFor(api);

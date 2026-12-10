@@ -41,8 +41,9 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
-    <!-- Orkestrasyon (geliştirme) — sürüm Poyra.AppHost.csproj'daki Aspire SDK ile aynı olmalı -->
+    <!-- Orkestrasyon (geliştirme) — Aspire paketleri aynı sürümde tutulur -->
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
     <!-- Test -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
