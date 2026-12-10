@@ -51,6 +51,7 @@ builder.Services.AddScoped<RlsConnectionInterceptor>();
 builder.Services.AddScoped<AuditSaveChangesInterceptor>(sp =>
     new AuditSaveChangesInterceptor(sp.GetRequiredService<IClock>()));
 builder.Services.AddSingleton<ICredentialProtector, AesGcmCredentialProtector>();
+builder.Services.AddSingleton<IdempotencyRequestHasher>();
 
 var connectionString = builder.Configuration.GetConnectionString("Poyra");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -193,6 +194,15 @@ var app = builder.Build();
 
 StartupSecrets.EnsureOrThrow(app.Configuration, app.Environment,
     message => app.Logger.LogWarning("{Problems}", message), "CredentialKey", "JwtKey", "VaultKey");
+
+
+if (app.Environment.IsProduction())
+{
+    if (string.IsNullOrWhiteSpace(app.Configuration["Poyra:Smtp:Host"]))
+        app.Logger.LogWarning("Poyra:Smtp:Host tanımlı değil — e-postalar gönderilmeyecek.");
+    if (string.IsNullOrWhiteSpace(app.Configuration["Sms:Provider"]))
+        app.Logger.LogWarning("Sms:Provider tanımlı değil — SMS'ler gönderilmeyecek.");
+}
 
 if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
 {

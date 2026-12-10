@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Poyra.Api.Infrastructure;
 using Poyra.Modules.Payments;
 using Poyra.Modules.Payments.Domain;
 using Poyra.SharedKernel.Tenancy;
@@ -22,7 +23,8 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, ILogger<Idempote
 
     private const int MaxKeyLength = 255;
 
-    public async Task InvokeAsync(HttpContext context, IClock clock, TenantContext tenant)
+    public async Task InvokeAsync(
+        HttpContext context, IClock clock, TenantContext tenant, IdempotencyRequestHasher hasher)
     {
         if (!ShouldGuard(context) ||
             !context.Request.Headers.TryGetValue(HeaderName, out var raw) ||
@@ -53,7 +55,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, ILogger<Idempote
         var body = await reader.ReadToEndAsync(context.RequestAborted);
         context.Request.Body.Position = 0;
 
-        var requestHash = IdempotencyRecord.Hash(endpoint, body);
+        var requestHash = hasher.Hash(endpoint, body);
 
         var record = new IdempotencyRecord
         {

@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Poyra.Modules.Tenancy.Domain;
 using Poyra.SharedKernel.Errors;
@@ -33,13 +34,24 @@ public sealed class SmsQueue(TenancyDbContext db) : ISmsQueue
     }
 }
 
-public sealed class LoggingSmsTransport(ILogger<LoggingSmsTransport> logger) : ISmsTransport
+public sealed class LoggingSmsTransport(ILogger<LoggingSmsTransport> logger, IHostEnvironment environment)
+    : ISmsTransport
 {
     public Task SendAsync(SmsMessage message, CancellationToken ct)
     {
-        logger.LogWarning(
-            "SMS sağlayıcısı tanımlı değil — mesaj GÖNDERİLMEDİ, günlüğe yazıldı. Alıcı: {To}\n{Body}",
-            message.ToPhone, message.Body);
+        if (environment.IsDevelopment())
+        {
+            logger.LogWarning(
+                "SMS sağlayıcısı tanımlı değil — mesaj GÖNDERİLMEDİ, günlüğe yazıldı. Alıcı: {To}\n{Body}",
+                message.ToPhone, message.Body);
+        }
+        else
+        {
+            logger.LogWarning(
+                "SMS sağlayıcısı tanımlı değil — mesaj GÖNDERİLMEDİ. Amaç: {Purpose} · Alıcı: {To}",
+                message.Purpose, RecipientMask.Phone(message.ToPhone));
+        }
+
         return Task.CompletedTask;
     }
 }

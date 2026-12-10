@@ -3,6 +3,7 @@ using System.Net.Mail;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Poyra.Modules.Tenancy.Domain;
 using Poyra.SharedKernel.Messaging;
@@ -28,13 +29,25 @@ public sealed class EmailQueue(TenancyDbContext db) : IEmailQueue
     }
 }
 
-public sealed class LoggingEmailTransport(ILogger<LoggingEmailTransport> logger) : IEmailTransport
+
+public sealed class LoggingEmailTransport(ILogger<LoggingEmailTransport> logger, IHostEnvironment environment)
+    : IEmailTransport
 {
     public Task SendAsync(EmailMessage message, CancellationToken ct)
     {
-        logger.LogWarning(
-            "SMTP tanımlı değil — posta GÖNDERİLMEDİ, günlüğe yazıldı. Alıcı: {To} · Konu: {Subject}\n{Body}",
-            message.ToEmail, message.Subject, message.BodyText);
+        if (environment.IsDevelopment())
+        {
+            logger.LogWarning(
+                "SMTP tanımlı değil — posta GÖNDERİLMEDİ, günlüğe yazıldı. Alıcı: {To} · Konu: {Subject}\n{Body}",
+                message.ToEmail, message.Subject, message.BodyText);
+        }
+        else
+        {
+            logger.LogWarning(
+                "SMTP tanımlı değil — posta GÖNDERİLMEDİ. Amaç: {Purpose} · Alıcı: {To}",
+                message.Purpose, RecipientMask.Email(message.ToEmail));
+        }
+
         return Task.CompletedTask;
     }
 }
