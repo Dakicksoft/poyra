@@ -267,3 +267,77 @@ jobs:
           )
 
           gh release create "v$VERSION" "${ARGS[@]}" --notes "$NOTES"
+
+  # main = "son kararlı sürüm" İŞARETÇİSİ. Üzerinde geliştirme yapılmaz, PR açılmaz;
+  # her sürümde yalnız yayınlanan commit'e TAŞINIR (merge commit'i üretilmez, böylece
+  # main'de etiketsiz/develop'ta olmayan commit birikmez — GitFlow'daki geri birleştirme
+  # turuna gerek kalmaz).
+  #   - Olağan durum: main sürüm commit'inin atasıdır → HIZLI İLERİ.
+  #   - Hotfix'ten sonra: main hotfix etiketindedir, yeni develop sürümü onu içermez
+  #     (düzeltme cherry-pick'lendi) → main zorla taşınır; eski uç etiketinde korunur.
+  #   - main'de HİÇBİR etikette olmayan commit varsa (biri elle itmiş): iş DURUR,
+  #     o commit sessizce kaybolmasın.
+  # Yalnız :latest alan sürümde koşar: eski hatta çıkan hotfix main'i geriye çekmez.
+  #
+  # Token: GITHUB_TOKEN, .github/workflows altındaki dosyaları DEĞİŞTİREN bir ref
+  # güncellemesini reddeder ("workflows" izni yok). Sürümler arasında iş akışı dosyası
+  # değiştiyse bu adım ancak Contents + Workflows yazma izinli bir fine-grained PAT ile
+  # geçer: repo Settings → Secrets → Actions → RELEASE_TOKEN. Tanımlı değilse
+  # GITHUB_TOKEN denenir. Bu adım düşse bile sürüm (etiket + imaj) yayınlanmış olur.
+  sync-main:
+    name: main'i sürüme taşı
+    needs: [prepare, release]
+    if: needs.prepare.outputs.is_latest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: main'i v${{ needs.prepare.outputs.version }} commit'ine taşı
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -e
+          if ! git rev-parse -q --verify refs/remotes/origin/main >/dev/null; then
+            gh api "repos/$GH_REPO/git/refs" -f ref=refs/heads/main -f sha="$SHA" >/dev/null
+            echo "main yoktu — v$VERSION commit'inde oluşturuldu." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          OLD=$(git rev-parse refs/remotes/origin/main)
+          if [ "$OLD" = "$SHA" ]; then
+            echo "main zaten v$VERSION commit'inde." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor "$OLD" "$SHA"; then
+            FORCE=false
+            MODE="hızlı ileri"
+          else
+            KEEPER=$(git tag --list 'v*' --contains "$OLD" --sort=v:refname | head -1)
+            if [ -z "$KEEPER" ]; then
+              echo "HATA: main'in ucu ($OLD) hiçbir sürüm etiketinde yok — main'e elle commit" >&2
+              echo "itilmiş. Taşınırsa bu commit'ler main'den düşer. Önce onları develop'a alın," >&2
+              echo "sonra bu işi yeniden çalıştırın (sürüm zaten yayınlandı; yalnız bu adım tekrarlanır)." >&2
+              exit 1
+            fi
+            FORCE=true
+            MODE="zorla taşıma (önceki uç $KEEPER etiketinde korunuyor)"
+          fi
+
+          if ! gh api -X PATCH "repos/$GH_REPO/git/refs/heads/main" \
+                 -f sha="$SHA" -F force="$FORCE" >/dev/null; then
+            echo "HATA: main güncellenemedi. Olası nedenler: (1) arada iş akışı dosyası değişti ve" >&2
+            echo "GITHUB_TOKEN'ın 'workflows' izni yok → RELEASE_TOKEN secret'ı tanımlayın;" >&2
+            echo "(2) main'de itmeyi engelleyen bir branch protection kuralı var." >&2
+            exit 1
+          fi
+          echo "main → v$VERSION ($SHA) · $MODE" >> "$GITHUB_STEP_SUMMARY"

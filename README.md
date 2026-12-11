@@ -794,14 +794,16 @@ Kapsam, süreç ve test kuralları: [SECURITY.md](SECURITY.md)
 
 ## Sürüm ve dal modeli
 
-Poyra **etiketle sürüm** modeli kullanır: `main` ve `release/*` dalı yoktur, bir sürüm
-`develop` üzerindeki bir commit'e atılan `vX.Y.Z` etiketidir. Sürüm numarasının tek kaynağı
+Poyra **etiketle sürüm** modeli kullanır: `release/*` dalı yoktur, bir sürüm `develop`
+üzerindeki bir commit'e atılan `vX.Y.Z` etiketidir. `main` yalnız son kararlı sürümü
+gösteren bir işaretçidir; üzerinde geliştirme yapılmaz, ona PR açılmaz. Sürüm numarasının tek kaynağı
 [Directory.Build.props](Directory.Build.props) içindeki `<Version>`; aynı numara etikete,
 GitHub sürümüne, konteyner imajına ve API'nin `/health` yanıtına birlikte gider.
 
 | Dal / etiket | Rolü |
 |---|---|
 | `develop` | Geliştirmenin buluştuğu dal — `feature/*` buradan dallanır, buraya döner |
+| `main` | Son kararlı sürümün commit'i — her sürümde iş akışı tarafından oraya taşınır |
 | `vX.Y.Z` | Yayınlanmış sürüm — develop'taki (veya hotfix dalındaki) bir commit'in etiketi |
 | `hotfix/x.y.z` | Yayınlanmış bir sürüme acil düzeltme; o sürümün etiketinden açılır |
 
@@ -813,12 +815,17 @@ Actions → "Sürüm yayınla" → dal: develop, sürüm no gir
    → o commit üzerinde TAM CI koşar (hızlı katman + tam süit + kapsam kapısı)
    → yeşilse: üç konteyner imajı GHCR'a (amd64 + arm64)
             · vX.Y.Z etiketi · GitHub sürümü (değişiklik listesiyle)
+            · main o commit'e taşınır (merge commit'i yok, geri birleştirme yok)
 ```
 
 Hotfix: `git switch -c hotfix/0.2.1 v0.2.0` → düzeltmeyi commit'leyip itin → "Sürüm yayınla"yı
 `hotfix/0.2.1` dalından `0.2.1` ile çalıştırın → düzeltme commit'ini develop'a **cherry-pick**
 edin (dalı birleştirmeyin; `<Version>` satırı çakışır). `:latest` imajı yalnız en yüksek kararlı
-sürüme gider; eski bir sürüm hattına çıkan hotfix `latest`'i geriye çekmez.
+sürüme gider; eski bir sürüm hattına çıkan hotfix `latest`'i ve `main`'i geriye çekmez.
+
+`main`'i taşıyan adım, sürümler arasında `.github/workflows` değiştiyse `GITHUB_TOKEN` ile
+yapılamaz (GitHub'ın kısıtı); bunun için repo secret'ı `RELEASE_TOKEN` olarak Contents +
+Workflows yazma izinli bir fine-grained PAT tanımlanır.
 
 **Yayımlanan imajlar** ([GitHub Packages](https://github.com/Dakicksoft/poyra/pkgs/container/poyra-api)):
 
